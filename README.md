@@ -9,8 +9,9 @@ It is a Rust port of the REST features of
 endpoints, payloads, filter syntax and fallbacks, exposed as one workflow node
 (`adobecommerce.api`, shown as **Adobe Commerce**) with an **Operation** select.
 
-Requires Wormation **v0.20.0** or later (credentials that carry the shop URL,
-and the package icon in `icons/commerce.svg`).
+Requires Wormation **v0.22.0** or later: the node reads its shop URL and
+platform from the selected connection credential (plan 182), and the package
+ships its own icon (`icons/commerce.svg`).
 
 Adobe, Adobe Commerce and Magento are trademarks of Adobe. This plugin is not
 affiliated with or endorsed by Adobe; it uses its own icon, not Adobe's logos.
@@ -45,11 +46,9 @@ credential, and results are output items.
 
 ## Settings
 
-- **Instance URL** – the shop base URL, e.g. `https://shop.example.com`
-  (PaaS; a trailing `/rest` is accepted), or the SaaS REST base including the
-  tenant, e.g. `https://na1.api.commerce.adobe.com/<tenant-id>`.
-- **Platform** – `paas` (`<url>/rest[/<store>]/V1/…`) or `saas` (`<url>/V1/…`).
-- **Store code** (PaaS) – optional scope such as `default` or `all`.
+- **Adobe Commerce connection** – the credential picker. The shop URL,
+  platform and store code come from the selected connection (see
+  *Authentication*), like `connection select` in mage-remote-run.
 - **Operation** and its settings; only the settings of the selected operation
   are shown and read.
 - **Run once** – run a single time instead of once per input item.
@@ -94,49 +93,30 @@ pages** follows `total_count` up to **Maximum items**; otherwise **Page** and
 parameter (e.g. `items[sku,name],total_count`). **Output** emits one item per
 result (default) or the whole response as one item.
 
-## Authentication and host names
+## Authentication and connections
 
 No host name is built into the package, and nothing has to be approved per
-shop. The package declares its own credential type, **Adobe Commerce access
-token** (manifest `hosts_from_credentials = true`):
+shop. The package declares one credential type, **Adobe Commerce connection**,
+which plays the role of a mage-remote-run connection profile:
 
-- **Service URL**: the shop origin, any public HTTPS URL such as
-  `https://shop.example.com` (no port or path). Create one credential per shop;
-  to move a credential to another shop, create a new one.
-- **Token**, sent as `Authorization: Bearer <token>`: an integration access
-  token (requires *Stores → Configuration → Services → OAuth → Consumer
-  Settings → Allow OAuth Access Tokens to be used as standalone Bearer tokens*)
-  or an admin token.
-- **Test connection** runs `GET /rest/V1/store/storeViews` on the Service URL,
-  the same check as `connection test` in mage-remote-run.
+| Field | Meaning |
+|---|---|
+| **Service URL** | The shop origin, any public HTTPS URL such as `https://shop.example.com` (no port or path). For SaaS the API origin, e.g. `https://na1.api.commerce.adobe.com`. |
+| **Access token** | Sent as `Authorization: Bearer <token>`: an integration access token (requires *Stores → Configuration → Services → OAuth → Consumer Settings → Allow OAuth Access Tokens to be used as standalone Bearer tokens*), an admin token, or for SaaS an Adobe IMS access token. |
+| **Platform** | *Magento Open Source / Mage-OS / Adobe Commerce* (`<url>/rest[/<store>]/V1/…`) or *Adobe Commerce as a Cloud Service* (`<url>/<tenant>/V1/…`). |
+| **Store code** | Optional store scope for PaaS, such as `default` or `all`. |
+| **Tenant ID** | Required for SaaS. |
 
-When a node runs, the plugin may call only the shop of the credential selected
-on that node, and Wormation applies the token only there. Set the node's
-**Instance URL** to the same origin as the credential.
+Create one connection per shop. **Test connection** runs
+`GET /rest/V1/store/storeViews` on the Service URL (PaaS). The plugin receives
+only the URL and the public fields; Wormation keeps the token and sends it only
+to the connection's Service URL. To move a connection to another shop, create a
+new one.
 
-### SaaS: generic HTTP credentials
-
-Plugin credential types only support static Bearer, header and Basic
-authentication. For Adobe Commerce as a Cloud Service (Adobe IMS OAuth 2
-client credentials) build the generic variant:
-
-```sh
-ADOBE_COMMERCE_AUTH=http sh pack.sh
-```
-
-It sets `http_credential = true` instead of the plugin type (Wormation doesn't
-allow both in one package). Generic credentials don't carry a destination for
-the plugin, so the administrator approves the shop hosts under **Manage
-capabilities** (`tenant_hosts = true`).
-Create an **OAuth 2 Client Credentials** credential with your Adobe Developer
-Console server-to-server client, token URL
-`https://ims-na1.adobelogin.com/ims/token/v3`, scope
-`openid,AdobeID,email,profile,additional_info.roles,additional_info.projectedProductContext,commerce.accs`
-and the origin of your SaaS REST URL; PaaS shops can use an **HTTP Bearer**
-credential in this variant.
-
-`pack.sh` also accepts `ADOBE_COMMERCE_HOSTS="a.example.com,…"` to pre-request
-fixed hosts, `OUTPUT=…` and `SIGNING_KEY=/path/to/ed25519-seed`.
+**SaaS:** IMS access tokens expire after 24 hours, so a SaaS connection needs a
+fresh token daily until the plugin uses Wormation's OAuth 2 client-credentials
+strategy (planned). The connection test checks a PaaS path and does not apply
+to SaaS.
 
 ### Not supported
 
@@ -160,11 +140,10 @@ lists.
    `wormation-plugin`) or upload the `.wormation-plugin` file under **Admin
    settings → Plugins → Upload package**.
 2. In the activation dialog (or **Manage capabilities**) approve the **Adobe
-   Commerce access token** type and select **Enable**.
-3. Add **Adobe Commerce** to a flow, create the credential with **+** beside
-   the picker (Service URL and token; use **Test connection**), set the same
-   instance URL on the node and choose an operation. Start with
-   **Connection: Test**.
+   Commerce connection** type and select **Enable**.
+3. Add **Adobe Commerce** to a flow, create a connection with **+** beside the
+   picker (Service URL, token, platform; use **Test connection**) and choose an
+   operation. Start with **Connection: Test**.
 
 Upgrading: credentials belong to a package version. Create a credential for
 the new version and select it in a draft; keep the old version enabled while
@@ -208,8 +187,9 @@ Prerequisites: Rust 1.99 with `rustup target add wasm32-unknown-unknown`,
 `cargo install wasm-tools --version 1.264.0 --locked`, Python 3.11+, and
 `wormation-server` on `PATH` (or `WORMATION_SERVER=/abs/path/to/wormation-server`).
 Built against Wormation v0.17.1 (SDK `9ed1b9e`), WIT `wormation:node@0.2.0`.
-The `wormation-server` used for `check.py` and `pack.sh` must be v0.20.0 or later
-(`hosts_from_credentials`, package icons).
+The `wormation-server` used for `check.py` must be v0.22.0 or later
+(connection credentials). To build a package locally run
+`wormation-server plugin pack --manifest manifest.toml --component plugin.wasm --output adobe-commerce.wormation-plugin`.
 
 ```sh
 cargo test        # operations against an in-memory Magento mock (native)

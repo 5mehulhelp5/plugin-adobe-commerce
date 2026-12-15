@@ -126,16 +126,19 @@ impl<'t, T: Transport> Client<'t, T> {
         let trimmed = base_url.trim().trim_end_matches('/');
         let lower = trimmed.to_ascii_lowercase();
         if !(lower.starts_with("https://") || lower.starts_with("http://")) {
-            return Err("baseUrl must start with https:// (or http://)".into());
+            return Err("the connection Service URL must start with https:// (or http://)".into());
         }
         let host_part = &trimmed[trimmed.find("://").map_or(0, |i| i + 3)..];
         if host_part.is_empty() || host_part.starts_with('/') {
-            return Err("baseUrl must contain a host name".into());
+            return Err("the connection Service URL must contain a host name".into());
         }
         if trimmed.contains(['?', '#'])
             || host_part.split('/').next().is_some_and(|h| h.contains('@'))
         {
-            return Err("baseUrl must not contain credentials, a query or a fragment".into());
+            return Err(
+                "the connection Service URL must not contain credentials, a query or a fragment"
+                    .into(),
+            );
         }
         let base = match platform {
             Platform::Saas => trimmed.to_owned(),
@@ -148,7 +151,8 @@ impl<'t, T: Transport> Client<'t, T> {
                     Some(code) => {
                         if !code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
                             return Err(
-                                "storeCode may only contain letters, digits and underscores".into(),
+                                "the store code may only contain letters, digits and underscores"
+                                    .into(),
                             );
                         }
                         format!("{root}/rest/{code}")

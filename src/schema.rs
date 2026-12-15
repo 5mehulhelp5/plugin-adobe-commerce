@@ -262,21 +262,6 @@ fn operation_fields() -> Vec<Field> {
 
 pub fn config_schema() -> Value {
     let mut fields = vec![
-        field("baseUrl", "Instance URL", "string", json!(""))
-            .placeholder("https://shop.example.com")
-            .render(None),
-        field("platform", "Platform", "select", json!("paas"))
-            .options(vec![
-                option(
-                    "paas",
-                    "Magento Open Source / Mage-OS / Adobe Commerce (on-premises, Cloud PaaS)",
-                ),
-                option("saas", "Adobe Commerce as a Cloud Service (SaaS)"),
-            ])
-            .render(None),
-        field("storeCode", "Store code (optional)", "string", json!(""))
-            .placeholder("default or all")
-            .render(Some(json!({ "platform": ["paas"] }))),
         field("operation", "Operation", "select", json!("product.list"))
             .options(
                 OPERATIONS

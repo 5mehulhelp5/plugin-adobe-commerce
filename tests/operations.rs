@@ -52,11 +52,15 @@ impl Transport for Mock {
 }
 
 fn config(operation: &str, extra: Value) -> Map<String, Value> {
-    let mut map =
-        json!({"baseUrl": "https://shop.test", "platform": "paas", "operation": operation})
-            .as_object()
-            .unwrap()
-            .clone();
+    // `credential` is the connection data Wormation passes for the selected
+    // credential (origin and public fields), never its secrets.
+    let mut map = json!({
+        "credential": {"origin": "https://shop.test", "fields": {"platform": "paas"}},
+        "operation": operation
+    })
+    .as_object()
+    .unwrap()
+    .clone();
     map.extend(extra.as_object().unwrap().clone());
     map
 }
@@ -1413,7 +1417,7 @@ fn execute_once_and_platforms() {
     let mut mock = Mock::default().on("GET", "default/V1/modules", 200, json!([]));
     run(
         "module.list",
-        json!({"storeCode": "default"}),
+        json!({"credential": {"origin": "https://shop.test", "fields": {"platform": "paas", "store_code": "default"}}}),
         json!([]),
         &mut mock,
     )
@@ -1430,11 +1434,11 @@ fn execute_once_and_platforms() {
         }
     }
     let mut saas = Saas(vec![]);
-    let mut cfg = config(
+    let cfg = config(
         "module.list",
-        json!({"platform": "saas", "baseUrl": "https://na1.api.commerce.adobe.com/T1/", "storeCode": "ignored"}),
+        json!({"credential": {"origin": "https://na1.api.commerce.adobe.com",
+            "fields": {"platform": "saas", "tenant_id": "T1", "store_code": "ignored"}}}),
     );
-    cfg.remove("storeCode");
     ops::execute(&cfg, &[], &mut saas).unwrap();
     assert_eq!(saas.0, ["https://na1.api.commerce.adobe.com/T1/V1/modules"]);
 }
@@ -1443,9 +1447,34 @@ fn execute_once_and_platforms() {
 fn configuration_errors() {
     let mut mock = Mock::default();
     let cases = [
-        (json!({"baseUrl": ""}), "baseUrl is required"),
-        (json!({"baseUrl": "shop.test"}), "baseUrl must start"),
-        (json!({"platform": "cloud"}), "platform must be"),
+        (
+            json!({"credential": null}),
+            "select an Adobe Commerce connection",
+        ),
+        (
+            json!({"credential": "7f3c9a1e-0000-4000-8000-000000000001"}),
+            "select an Adobe Commerce connection",
+        ),
+        (
+            json!({"credential": {"origin": "", "fields": {}}}),
+            "select an Adobe Commerce connection",
+        ),
+        (
+            json!({"credential": {"origin": "shop.test", "fields": {}}}),
+            "Service URL must start",
+        ),
+        (
+            json!({"credential": {"origin": "https://shop.test", "fields": {"platform": "cloud"}}}),
+            "platform must be",
+        ),
+        (
+            json!({"credential": {"origin": "https://x.test", "fields": {"platform": "saas"}}}),
+            "needs a SaaS tenant ID",
+        ),
+        (
+            json!({"credential": {"origin": "https://x.test", "fields": {"platform": "saas", "tenant_id": "../a"}}}),
+            "tenant ID may only contain",
+        ),
         (json!({"operation": "order.explode"}), "unknown operation"),
         (
             json!({"operation": "order.get"}),

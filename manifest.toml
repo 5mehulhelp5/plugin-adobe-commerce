@@ -1,9 +1,10 @@
-# Wormation tenant package manifest. `hosts_from_credentials` needs Wormation
-# v0.19.0 or later, `icon` and `[icons]` v0.20.0 or later.
+# Wormation tenant package manifest. Needs Wormation v0.22.0 or later
+# (connection credentials with `expose`; `hosts_from_credentials` and icons).
 #
-# No host is hardcoded: each "Adobe Commerce access token" credential stores
-# the Service URL of one shop (any public HTTPS URL), and the plugin may call
-# the shop of the credential selected on the node.
+# No host is hardcoded. Each "Adobe Commerce connection" credential holds one
+# shop: its Service URL (any public HTTPS URL), platform, optional store code or
+# SaaS tenant ID, and the access token. The node only selects a connection; the
+# plugin reads the URL and public fields, never the token.
 id = "adobe-commerce"
 version = "0.3.0"
 kinds = ["adobecommerce.api"]
@@ -11,14 +12,22 @@ hosts_from_credentials = true
 icon = "plugin:commerce"
 
 [[credential_types]]
-id = "access_token"
-label = "Adobe Commerce access token"
-fields = [{ name = "token", label = "Integration access token or admin token", secret = true }]
-auth = { kind = "bearer", token = "token" }
+id = "connection"
+label = "Adobe Commerce connection"
+expose = true
 test_path = "/rest/V1/store/storeViews"
+fields = [
+  { name = "token", label = "Access token (integration, admin or IMS)", secret = true },
+  { name = "platform", label = "Platform", secret = false, default = "paas", options = [
+      { value = "paas", label = "Magento Open Source / Mage-OS / Adobe Commerce (on-premises, Cloud PaaS)" },
+      { value = "saas", label = "Adobe Commerce as a Cloud Service (SaaS)" } ] },
+  { name = "store_code", label = "Store code (PaaS, optional)", secret = false, required = false },
+  { name = "tenant_id", label = "Tenant ID (SaaS only)", secret = false, required = false },
+]
+auth = { kind = "bearer", token = "token" }
 
 [[credential_bindings]]
-type = "access_token"
+type = "connection"
 kinds = ["adobecommerce.api"]
 required = true
 

@@ -1,6 +1,8 @@
 {
-  "baseUrl": "https://shop.example.com",
-  "platform": "paas",
+  "credential": {
+    "origin": "https://shop.example.com",
+    "fields": { "platform": "paas", "store_code": "default" }
+  },
   "operation": "product.get",
   "sku": "{sku}"
 }

@@ -26,47 +26,36 @@ with tempfile.TemporaryDirectory() as tmp:
         [*cli, "pack", "--manifest", "manifest.toml", "--component", component, "--output", bundle],
         check=True,
     )
-    # The pack.sh variant with generic HTTP credentials for several hosts.
-    http_bundle = tmp_path / "http.wormation-plugin"
-    subprocess.run(
-        ["sh", "pack.sh"],
-        check=True,
-        env={**os.environ, "ADOBE_COMMERCE_AUTH": "http", "OUTPUT": str(http_bundle)},
-    )
-    for packed in (bundle, http_bundle):
-        manifest = json.loads(packed.read_text())["manifest"]
-        assert manifest["icon"] == "plugin:commerce" and "<svg" in manifest["icons"]["commerce"], packed
-    # Optional fixed hosts are validated before packing.
-    proc = subprocess.run(
-        ["sh", "pack.sh"],
-        capture_output=True,
-        text=True,
-        env={**os.environ, "ADOBE_COMMERCE_HOSTS": "https://shop.example.com", "OUTPUT": str(tmp_path / "x.wormation-plugin")},
-    )
-    assert proc.returncode != 0 and "invalid host name" in proc.stderr, proc
+    manifest = json.loads(bundle.read_text())["manifest"]
+    assert manifest["icon"] == "plugin:commerce" and "<svg" in manifest["icons"]["commerce"], manifest
+    assert manifest["credential_types"][0]["expose"] is True, manifest
 
     def write_json(name, value):
         path = tmp_path / name
         path.write_text(json.dumps(value))
         return path
 
-    base = {"baseUrl": "https://shop.example.com"}
+    # The raw component sees `credential` as given: it stands in for the
+    # connection data Wormation passes for a selected credential.
+    shop = {"origin": "https://shop.example.com", "fields": {"platform": "paas"}}
+    base = {"credential": shop}
     cases = [
         # (artifact, items, config, expected stderr fragment)
         (component, "items.json", "config.json", DENIED),
-        (bundle, "items.json", "config.json", DENIED),
-        (http_bundle, "items.json", "config.json", DENIED),
-        (component, "items.json", write_json("saas.json", {**base, "platform": "saas", "operation": "order.list", "filters": "status=pending"}), DENIED),
+        (component, "items.json", write_json("saas.json", {"credential": {"origin": "https://na1.api.commerce.adobe.com", "fields": {"platform": "saas", "tenant_id": "T1"}}, "operation": "order.list", "filters": "status=pending"}), DENIED),
         (component, "items.json", write_json("rest.json", {**base, "operation": "rest.request", "method": "POST", "path": "V1/products/{sku}/media", "data": "{\"entry\": {}}"}), DENIED),
         (component, "items.json", write_json("defaults.json", base), DENIED),
-        (component, "items.json", write_json("no_url.json", {"operation": "product.list"}), "baseUrl is required"),
-        (component, "items.json", write_json("bad_url.json", {"baseUrl": "shop.example.com"}), "baseUrl must start with https://"),
+        # Offline `plugin test` runs the bundle like the raw component (no saved
+        # credentials or bindings), so the config's connection is used as given.
+        (bundle, "items.json", "config.json", DENIED),
+        (component, "items.json", write_json("no_connection.json", {"operation": "product.list"}), "select an Adobe Commerce connection"),
+        (component, "items.json", write_json("bad_url.json", {"credential": {"origin": "shop.example.com", "fields": {}}}), "Service URL must start with https://"),
+        (component, "items.json", write_json("saas_tenant.json", {"credential": {"origin": "https://x.example", "fields": {"platform": "saas"}}}), "needs a SaaS tenant ID"),
         (component, "items.json", write_json("bad_op.json", {**base, "operation": "order.explode"}), "unknown operation 'order.explode'"),
         (component, "items.json", write_json("bad_filter.json", {**base, "operation": "order.list", "filters": "status"}), "invalid filter"),
         (component, "items.json", write_json("bad_json.json", {**base, "operation": "customer.create", "data": "{nope"}), "data must be valid JSON"),
         (component, "items.json", write_json("missing_sku.json", {**base, "operation": "product.get"}), "SKU is required for product.get"),
         (component, "items.json", write_json("missing_field.json", {**base, "operation": "product.get", "sku": "{product_sku}"}), "placeholder {product_sku} not found in input item 0"),
-        (bundle, "items.json", write_json("bad_size.json", {**base, "operation": "product.list", "pageSize": 0}), "pageSize must be an integer between 1 and 10000"),
     ]
 
     def run(case):

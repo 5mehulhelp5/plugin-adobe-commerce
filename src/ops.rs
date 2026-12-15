@@ -402,21 +402,56 @@ fn setting_bool(config: &Map<String, Value>, name: &str) -> Result<bool> {
     }
 }
 
+/// The connection Wormation passes for the selected credential
+/// (`config.credential`, plan 182): its Service URL and public fields.
+/// Secrets never reach the plugin; the host adds the token.
+fn connection(config: &Map<String, Value>) -> Result<(String, &Map<String, Value>)> {
+    let missing =
+        || Error::Config("select an Adobe Commerce connection (credential) on the node".into());
+    let connection = config
+        .get("credential")
+        .and_then(Value::as_object)
+        .ok_or_else(missing)?;
+    let origin = connection
+        .get("origin")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|origin| !origin.is_empty())
+        .ok_or_else(missing)?;
+    static EMPTY: std::sync::OnceLock<Map<String, Value>> = std::sync::OnceLock::new();
+    let fields = connection
+        .get("fields")
+        .and_then(Value::as_object)
+        .unwrap_or_else(|| EMPTY.get_or_init(Map::new));
+    Ok((origin.to_owned(), fields))
+}
+
 impl Settings {
     pub fn parse(config: &Map<String, Value>) -> Result<Self> {
-        let base_url = setting_str(config, "baseUrl")?
-            .ok_or_else(|| {
-                Error::Config("baseUrl is required, e.g. https://shop.example.com".into())
-            })?
-            .to_owned();
-        let platform = match setting_str(config, "platform")? {
+        let (origin, fields) = connection(config)?;
+        let platform = match setting_str(fields, "platform")? {
             None | Some("paas") => Platform::Paas,
             Some("saas") => Platform::Saas,
             Some(_) => return Err(Error::Config("platform must be 'paas' or 'saas'".into())),
         };
-        let store_code = match platform {
-            Platform::Paas => setting_str(config, "storeCode")?.map(str::to_owned),
-            Platform::Saas => None,
+        let (base_url, store_code) = match platform {
+            Platform::Paas => (
+                origin,
+                setting_str(fields, "store_code")?.map(str::to_owned),
+            ),
+            Platform::Saas => {
+                let tenant = setting_str(fields, "tenant_id")?
+                    .ok_or_else(|| Error::Config("the connection needs a SaaS tenant ID".into()))?;
+                if !tenant
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+                {
+                    return Err(Error::Config(
+                        "the SaaS tenant ID may only contain letters, digits, '-' and '_'".into(),
+                    ));
+                }
+                (format!("{}/{tenant}", origin.trim_end_matches('/')), None)
+            }
         };
         let operation = match setting_str(config, "operation")? {
             None => find_operation("product.list").expect("default operation"),
