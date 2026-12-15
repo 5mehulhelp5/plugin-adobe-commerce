@@ -31,16 +31,16 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(
         ["sh", "pack.sh"],
         check=True,
-        env={**os.environ, "ADOBE_COMMERCE_AUTH": "http", "ADOBE_COMMERCE_HOSTS": "shop.example.com,na1.api.commerce.adobe.com", "OUTPUT": str(http_bundle)},
+        env={**os.environ, "ADOBE_COMMERCE_AUTH": "http", "OUTPUT": str(http_bundle)},
     )
-    # pack.sh rejects several hosts for the single-origin credential type.
+    # Optional fixed hosts are validated before packing.
     proc = subprocess.run(
         ["sh", "pack.sh"],
         capture_output=True,
         text=True,
-        env={**os.environ, "ADOBE_COMMERCE_HOSTS": "a.example.com,b.example.com", "OUTPUT": str(tmp_path / "x.wormation-plugin")},
+        env={**os.environ, "ADOBE_COMMERCE_HOSTS": "https://shop.example.com", "OUTPUT": str(tmp_path / "x.wormation-plugin")},
     )
-    assert proc.returncode != 0 and "exactly one host" in proc.stderr, proc
+    assert proc.returncode != 0 and "invalid host name" in proc.stderr, proc
 
     def write_json(name, value):
         path = tmp_path / name

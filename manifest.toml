@@ -1,22 +1,16 @@
-# Wormation tenant package manifest (Wormation v0.17.1 or later).
+# Wormation tenant package manifest. `tenant_hosts` needs Wormation v0.18.0 or later.
 #
-# Tenant packages may only reach the exact host names listed in `hosts`, and a
-# plugin credential type is bound to one exact HTTPS origin. Replace the
-# placeholder host below, or let pack.sh write a package for your hosts:
-#
-#   ADOBE_COMMERCE_HOSTS="shop.example.com" sh pack.sh
-#       one shop, "Adobe Commerce access token" credential type (this file)
-#   ADOBE_COMMERCE_AUTH=http ADOBE_COMMERCE_HOSTS="a.example.com,na1.api.commerce.adobe.com" sh pack.sh
-#       several shops and/or SaaS, generic HTTP credentials (Bearer, OAuth 2 client credentials)
+# No host is hardcoded: the tenant administrator approves the host names of
+# their shops under Manage capabilities, and each "Adobe Commerce access token"
+# credential stores the Service URL of one shop.
 id = "adobe-commerce"
 version = "0.2.0"
 kinds = ["adobecommerce.api"]
-hosts = ["shop.example.com"]
+tenant_hosts = true
 
 [[credential_types]]
 id = "access_token"
 label = "Adobe Commerce access token"
-origin = "https://shop.example.com"
 fields = [{ name = "token", label = "Integration access token or admin token", secret = true }]
 auth = { kind = "bearer", token = "token" }
 test_path = "/rest/V1/store/storeViews"
