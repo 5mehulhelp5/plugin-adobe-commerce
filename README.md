@@ -104,7 +104,7 @@ Adobe Commerce on-premises and Cloud PaaS (`<url>/rest[/<store>]/V1/…`):
 
 | Field | Meaning |
 |---|---|
-| **Shop URL** | The shop's base URL, e.g. `https://shop.example.com` (no port or path). |
+| **Shop URL** | The shop's base URL, e.g. `https://shop.example.com` or `https://example.com/shop` (no port). |
 | **Access token** | An integration access token (requires *Stores → Configuration → Services → OAuth → Consumer Settings → Allow OAuth Access Tokens to be used as standalone Bearer tokens*) or an admin token, sent as Bearer. |
 | **Store code** | Optional store scope such as `default` or `all`. |
 
@@ -114,9 +114,8 @@ Adobe Commerce on-premises and Cloud PaaS (`<url>/rest[/<store>]/V1/…`):
 
 | Field | Meaning |
 |---|---|
-| **REST endpoint host** | The REST endpoint from the instance details in Commerce Cloud Manager, up to `.com`, e.g. `https://na1-sandbox.api.commerce.adobe.com`. |
+| **REST endpoint** | Copied from the instance details in Commerce Cloud Manager, e.g. `https://na1-sandbox.api.commerce.adobe.com/AbCdEf0123456789XyZ` (it ends with the Instance ID). |
 | **Client ID**, **Client secret** | OAuth Server-to-Server credentials from the Adobe Developer Console. |
-| **Instance ID** | Shown in Cloud Manager; also the last part of the REST endpoint (`https://na1-sandbox.api.commerce.adobe.com/<Instance ID>`). |
 
 Wormation requests an access token from
 `https://ims-na1.adobelogin.com/ims/token/v3` with the client credentials (in the

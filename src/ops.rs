@@ -405,7 +405,16 @@ fn setting_bool(config: &Map<String, Value>, name: &str) -> Result<bool> {
 /// The connection Wormation passes for the selected credential
 /// (`config.credential`, plan 182): its Service URL and public fields.
 /// Secrets never reach the plugin; the host adds the token.
-fn connection(config: &Map<String, Value>) -> Result<(String, Option<&str>, &Map<String, Value>)> {
+/// The connection Wormation passes for the selected credential: its origin,
+/// full Service URL (origin plus an optional base path), type and fields.
+struct Connection<'a> {
+    origin: String,
+    url: String,
+    kind: Option<&'a str>,
+    fields: &'a Map<String, Value>,
+}
+
+fn connection(config: &Map<String, Value>) -> Result<Connection<'_>> {
     let missing =
         || Error::Config("select an Adobe Commerce connection (credential) on the node".into());
     let connection = config
@@ -424,12 +433,28 @@ fn connection(config: &Map<String, Value>) -> Result<(String, Option<&str>, &Map
         .and_then(Value::as_object)
         .unwrap_or_else(|| EMPTY.get_or_init(Map::new));
     let kind = connection.get("type").and_then(Value::as_str);
-    Ok((origin.to_owned(), kind, fields))
+    let url = connection
+        .get("url")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|url| !url.is_empty())
+        .unwrap_or(origin);
+    Ok(Connection {
+        origin: origin.to_owned(),
+        url: url.trim_end_matches('/').to_owned(),
+        kind,
+        fields,
+    })
 }
 
 impl Settings {
     pub fn parse(config: &Map<String, Value>) -> Result<Self> {
-        let (origin, kind, fields) = connection(config)?;
+        let Connection {
+            origin,
+            url,
+            kind,
+            fields,
+        } = connection(config)?;
         // The connection type decides the platform: `paas` (access token) or
         // `saas` (OAuth via Adobe IMS). A `platform` field is accepted as well.
         let platform = match kind.or(setting_str(fields, "platform")?) {
@@ -442,10 +467,8 @@ impl Settings {
             }
         };
         let (base_url, store_code) = match platform {
-            Platform::Paas => (
-                origin,
-                setting_str(fields, "store_code")?.map(str::to_owned),
-            ),
+            // The shop URL may include a subdirectory.
+            Platform::Paas => (url, setting_str(fields, "store_code")?.map(str::to_owned)),
             Platform::Saas => {
                 // A common mix-up: the Admin URL host from Cloud Manager.
                 let host = origin.split("://").nth(1).unwrap_or_default();
@@ -454,12 +477,18 @@ impl Settings {
                         "{origin} is the Admin URL; use the REST endpoint host https://{region}.api.commerce.adobe.com"
                     )));
                 }
-                // The manifest field is `tenant_id` (labelled "Instance ID"); renaming
-                // it would change the credential type's ID. `instance_id` is accepted too.
+                // The REST endpoint from Cloud Manager already ends with the
+                // instance ID. Older connections store it in `tenant_id`.
+                if url != origin.trim_end_matches('/') {
+                    return Self::finish(config, url, platform, None);
+                }
                 let tenant = match setting_str(fields, "instance_id")? {
                     Some(id) => id,
                     None => setting_str(fields, "tenant_id")?.ok_or_else(|| {
-                        Error::Config("the connection needs a SaaS instance ID".into())
+                        Error::Config(
+                            "use the full REST endpoint from Cloud Manager as the connection URL"
+                                .into(),
+                        )
                     })?,
                 };
                 if !tenant
@@ -473,6 +502,15 @@ impl Settings {
                 (format!("{}/{tenant}", origin.trim_end_matches('/')), None)
             }
         };
+        Self::finish(config, base_url, platform, store_code)
+    }
+
+    fn finish(
+        config: &Map<String, Value>,
+        base_url: String,
+        platform: Platform,
+        store_code: Option<String>,
+    ) -> Result<Self> {
         let operation = match setting_str(config, "operation")? {
             None => find_operation("product.list").expect("default operation"),
             Some(value) => find_operation(value)

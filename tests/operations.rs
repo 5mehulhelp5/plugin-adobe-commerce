@@ -1442,6 +1442,28 @@ fn execute_once_and_platforms() {
     ops::execute(&cfg, &[], &mut saas).unwrap();
     assert_eq!(saas.0, ["https://na1.api.commerce.adobe.com/T1/V1/modules"]);
 
+    // The REST endpoint as shown in Cloud Manager (Wormation passes it as `url`).
+    let mut saas = Saas(vec![]);
+    let cfg = config(
+        "module.list",
+        json!({"credential": {"type": "saas", "origin": "https://na1-sandbox.api.commerce.adobe.com",
+            "url": "https://na1-sandbox.api.commerce.adobe.com/AbCdEf0123456789XyZ", "fields": {"client_id": "cid"}}}),
+    );
+    ops::execute(&cfg, &[], &mut saas).unwrap();
+    assert_eq!(
+        saas.0,
+        ["https://na1-sandbox.api.commerce.adobe.com/AbCdEf0123456789XyZ/V1/modules"]
+    );
+
+    // A shop in a subdirectory.
+    let mut paas = Saas(vec![]);
+    let cfg = config(
+        "module.list",
+        json!({"credential": {"type": "paas", "origin": "https://example.com", "url": "https://example.com/shop", "fields": {}}}),
+    );
+    ops::execute(&cfg, &[], &mut paas).unwrap();
+    assert_eq!(paas.0, ["https://example.com/shop/rest/V1/modules"]);
+
     // The Admin URL host is rejected with the matching REST endpoint host.
     let cfg = config(
         "module.list",
@@ -1499,7 +1521,7 @@ fn configuration_errors() {
         ),
         (
             json!({"credential": {"origin": "https://x.test", "fields": {"platform": "saas"}}}),
-            "needs a SaaS instance ID",
+            "use the full REST endpoint",
         ),
         (
             json!({"credential": {"origin": "https://x.test", "fields": {"platform": "saas", "tenant_id": "../a"}}}),
