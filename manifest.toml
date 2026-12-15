@@ -33,7 +33,7 @@ service_url = { label = "REST endpoint host", description = "From the instance d
 fields = [
   { name = "client_id", label = "Client ID", secret = false, description = "OAuth Server-to-Server credential of your Adobe Developer Console project." },
   { name = "client_secret", label = "Client secret", secret = true },
-  { name = "instance_id", label = "Instance ID", secret = false, placeholder = "AbCdEf0123456789XyZ", description = "Shown as Instance ID in Commerce Cloud Manager; it is also the last part of the REST endpoint." },
+  { name = "tenant_id", label = "Instance ID", secret = false, placeholder = "AbCdEf0123456789XyZ", description = "Shown as Instance ID in Commerce Cloud Manager; it is also the last part of the REST endpoint." },
 ]
 auth = { kind = "oauth2_client_credentials", client_id = "client_id", client_secret = "client_secret", token_url = "https://ims-na1.adobelogin.com/ims/token/v3", scope = "openid,AdobeID,email,profile,additional_info.roles,additional_info.projectedProductContext,commerce.accs" }
 

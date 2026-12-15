@@ -454,7 +454,8 @@ impl Settings {
                         "{origin} is the Admin URL; use the REST endpoint host https://{region}.api.commerce.adobe.com"
                     )));
                 }
-                // `instance_id` (Adobe's name); `tenant_id` is still accepted.
+                // The manifest field is `tenant_id` (labelled "Instance ID"); renaming
+                // it would change the credential type's ID. `instance_id` is accepted too.
                 let tenant = match setting_str(fields, "instance_id")? {
                     Some(id) => id,
                     None => setting_str(fields, "tenant_id")?.ok_or_else(|| {
