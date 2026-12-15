@@ -6,7 +6,7 @@
 # mage-remote-run connections; the plugin reads the selected connection's
 # Service URL, type and public fields, never its secrets.
 id = "adobe-commerce"
-version = "0.3.0"
+version = "0.4.0"
 kinds = ["adobecommerce.api"]
 # Adobe IMS token endpoint for Adobe Commerce as a Cloud Service.
 hosts = ["ims-na1.adobelogin.com"]
