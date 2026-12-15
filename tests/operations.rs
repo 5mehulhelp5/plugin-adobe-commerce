@@ -1447,7 +1447,7 @@ fn execute_once_and_platforms() {
     let cfg = config(
         "module.list",
         json!({"credential": {"type": "saas", "origin": "https://na1.api.commerce.adobe.com",
-            "fields": {"client_id": "cid", "tenant_id": "T2"}}}),
+            "fields": {"client_id": "cid", "instance_id": "T2"}}}),
     );
     ops::execute(&cfg, &[], &mut saas).unwrap();
     assert_eq!(saas.0, ["https://na1.api.commerce.adobe.com/T2/V1/modules"]);
@@ -1483,11 +1483,11 @@ fn configuration_errors() {
         ),
         (
             json!({"credential": {"origin": "https://x.test", "fields": {"platform": "saas"}}}),
-            "needs a SaaS tenant ID",
+            "needs a SaaS instance ID",
         ),
         (
             json!({"credential": {"origin": "https://x.test", "fields": {"platform": "saas", "tenant_id": "../a"}}}),
-            "tenant ID may only contain",
+            "instance ID may only contain",
         ),
         (json!({"operation": "order.explode"}), "unknown operation"),
         (

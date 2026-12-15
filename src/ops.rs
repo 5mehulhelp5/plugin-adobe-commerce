@@ -447,14 +447,19 @@ impl Settings {
                 setting_str(fields, "store_code")?.map(str::to_owned),
             ),
             Platform::Saas => {
-                let tenant = setting_str(fields, "tenant_id")?
-                    .ok_or_else(|| Error::Config("the connection needs a SaaS tenant ID".into()))?;
+                // `instance_id` (Adobe's name); `tenant_id` is still accepted.
+                let tenant = match setting_str(fields, "instance_id")? {
+                    Some(id) => id,
+                    None => setting_str(fields, "tenant_id")?.ok_or_else(|| {
+                        Error::Config("the connection needs a SaaS instance ID".into())
+                    })?,
+                };
                 if !tenant
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
                 {
                     return Err(Error::Config(
-                        "the SaaS tenant ID may only contain letters, digits, '-' and '_'".into(),
+                        "the SaaS instance ID may only contain letters, digits, '-' and '_'".into(),
                     ));
                 }
                 (format!("{}/{tenant}", origin.trim_end_matches('/')), None)

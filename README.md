@@ -104,7 +104,7 @@ Adobe Commerce on-premises and Cloud PaaS (`<url>/rest[/<store>]/V1/…`):
 
 | Field | Meaning |
 |---|---|
-| **Service URL** | The shop origin, e.g. `https://shop.example.com` (no port or path). |
+| **Shop URL** | The shop's base URL, e.g. `https://shop.example.com` (no port or path). |
 | **Access token** | An integration access token (requires *Stores → Configuration → Services → OAuth → Consumer Settings → Allow OAuth Access Tokens to be used as standalone Bearer tokens*) or an admin token, sent as Bearer. |
 | **Store code** | Optional store scope such as `default` or `all`. |
 
@@ -114,9 +114,9 @@ Adobe Commerce on-premises and Cloud PaaS (`<url>/rest[/<store>]/V1/…`):
 
 | Field | Meaning |
 |---|---|
-| **Service URL** | The API origin, e.g. `https://na1.api.commerce.adobe.com`. |
-| **Client ID**, **Client secret** | Server-to-server credentials from the Adobe Developer Console. |
-| **Tenant ID** | Your Commerce tenant ID. |
+| **REST endpoint host** | The REST endpoint from the instance details in Commerce Cloud Manager, up to `.com`, e.g. `https://na1-sandbox.api.commerce.adobe.com`. |
+| **Client ID**, **Client secret** | OAuth Server-to-Server credentials from the Adobe Developer Console. |
+| **Instance ID** | Shown in Cloud Manager; also the last part of the REST endpoint (`https://na1-sandbox.api.commerce.adobe.com/<Instance ID>`). |
 
 Wormation requests an access token from
 `https://ims-na1.adobelogin.com/ims/token/v3` with the client credentials (in the
@@ -124,12 +124,12 @@ request body) and the scope
 `openid,AdobeID,email,profile,additional_info.roles,additional_info.projectedProductContext,commerce.accs`,
 refreshes it before it expires and sends it as Bearer. The administrator
 approves `ims-na1.adobelogin.com` together with this type. There is no
-connection test for SaaS (the test path cannot contain the tenant ID).
+connection test for SaaS (the test path cannot contain the Instance ID).
 
 Create one connection per shop. The plugin receives only the connection type,
 Service URL and public fields; Wormation keeps tokens and secrets and sends
 them only to the connection's Service URL (or the token URL). To move a
-connection to another shop, create a new one.
+connection to another shop, change its URL and enter the secret again.
 
 ### Not supported
 
