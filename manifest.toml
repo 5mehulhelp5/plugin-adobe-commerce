@@ -1,33 +1,47 @@
 # Wormation tenant package manifest. Needs Wormation v0.22.0 or later
-# (connection credentials with `expose`; `hosts_from_credentials` and icons).
+# (connection credentials with `expose`, OAuth 2 client credentials, several
+# connection types per node, `hosts_from_credentials` and icons).
 #
-# No host is hardcoded. Each "Adobe Commerce connection" credential holds one
-# shop: its Service URL (any public HTTPS URL), platform, optional store code or
-# SaaS tenant ID, and the access token. The node only selects a connection; the
-# plugin reads the URL and public fields, never the token.
+# No shop host is hardcoded. The node offers two connection types, like
+# mage-remote-run connections; the plugin reads the selected connection's
+# Service URL, type and public fields, never its secrets.
 id = "adobe-commerce"
 version = "0.3.0"
 kinds = ["adobecommerce.api"]
+# Adobe IMS token endpoint for Adobe Commerce as a Cloud Service.
+hosts = ["ims-na1.adobelogin.com"]
 hosts_from_credentials = true
 icon = "plugin:commerce"
 
 [[credential_types]]
-id = "connection"
-label = "Adobe Commerce connection"
+id = "paas"
+label = "Adobe Commerce connection (access token)"
 expose = true
 test_path = "/rest/V1/store/storeViews"
 fields = [
-  { name = "token", label = "Access token (integration, admin or IMS)", secret = true },
-  { name = "platform", label = "Platform", secret = false, default = "paas", options = [
-      { value = "paas", label = "Magento Open Source / Mage-OS / Adobe Commerce (on-premises, Cloud PaaS)" },
-      { value = "saas", label = "Adobe Commerce as a Cloud Service (SaaS)" } ] },
-  { name = "store_code", label = "Store code (PaaS, optional)", secret = false, required = false },
-  { name = "tenant_id", label = "Tenant ID (SaaS only)", secret = false, required = false },
+  { name = "token", label = "Access token (integration or admin)", secret = true },
+  { name = "store_code", label = "Store code (optional)", secret = false, required = false },
 ]
 auth = { kind = "bearer", token = "token" }
 
+[[credential_types]]
+id = "saas"
+label = "Adobe Commerce as a Cloud Service (OAuth)"
+expose = true
+fields = [
+  { name = "client_id", label = "Client ID", secret = false },
+  { name = "client_secret", label = "Client secret", secret = true },
+  { name = "tenant_id", label = "Tenant ID", secret = false },
+]
+auth = { kind = "oauth2_client_credentials", client_id = "client_id", client_secret = "client_secret", token_url = "https://ims-na1.adobelogin.com/ims/token/v3", scope = "openid,AdobeID,email,profile,additional_info.roles,additional_info.projectedProductContext,commerce.accs" }
+
 [[credential_bindings]]
-type = "connection"
+type = "paas"
+kinds = ["adobecommerce.api"]
+required = true
+
+[[credential_bindings]]
+type = "saas"
 kinds = ["adobecommerce.api"]
 required = true
 

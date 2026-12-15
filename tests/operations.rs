@@ -1441,6 +1441,16 @@ fn execute_once_and_platforms() {
     );
     ops::execute(&cfg, &[], &mut saas).unwrap();
     assert_eq!(saas.0, ["https://na1.api.commerce.adobe.com/T1/V1/modules"]);
+
+    // The OAuth connection type implies SaaS (Wormation passes the type ID).
+    let mut saas = Saas(vec![]);
+    let cfg = config(
+        "module.list",
+        json!({"credential": {"type": "saas", "origin": "https://na1.api.commerce.adobe.com",
+            "fields": {"client_id": "cid", "tenant_id": "T2"}}}),
+    );
+    ops::execute(&cfg, &[], &mut saas).unwrap();
+    assert_eq!(saas.0, ["https://na1.api.commerce.adobe.com/T2/V1/modules"]);
 }
 
 #[test]
@@ -1465,7 +1475,11 @@ fn configuration_errors() {
         ),
         (
             json!({"credential": {"origin": "https://shop.test", "fields": {"platform": "cloud"}}}),
-            "platform must be",
+            "unsupported connection type or platform 'cloud'",
+        ),
+        (
+            json!({"credential": {"type": "other", "origin": "https://shop.test", "fields": {}}}),
+            "unsupported connection type",
         ),
         (
             json!({"credential": {"origin": "https://x.test", "fields": {"platform": "saas"}}}),

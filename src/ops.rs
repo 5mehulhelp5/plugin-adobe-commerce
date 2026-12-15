@@ -405,7 +405,7 @@ fn setting_bool(config: &Map<String, Value>, name: &str) -> Result<bool> {
 /// The connection Wormation passes for the selected credential
 /// (`config.credential`, plan 182): its Service URL and public fields.
 /// Secrets never reach the plugin; the host adds the token.
-fn connection(config: &Map<String, Value>) -> Result<(String, &Map<String, Value>)> {
+fn connection(config: &Map<String, Value>) -> Result<(String, Option<&str>, &Map<String, Value>)> {
     let missing =
         || Error::Config("select an Adobe Commerce connection (credential) on the node".into());
     let connection = config
@@ -423,16 +423,23 @@ fn connection(config: &Map<String, Value>) -> Result<(String, &Map<String, Value
         .get("fields")
         .and_then(Value::as_object)
         .unwrap_or_else(|| EMPTY.get_or_init(Map::new));
-    Ok((origin.to_owned(), fields))
+    let kind = connection.get("type").and_then(Value::as_str);
+    Ok((origin.to_owned(), kind, fields))
 }
 
 impl Settings {
     pub fn parse(config: &Map<String, Value>) -> Result<Self> {
-        let (origin, fields) = connection(config)?;
-        let platform = match setting_str(fields, "platform")? {
+        let (origin, kind, fields) = connection(config)?;
+        // The connection type decides the platform: `paas` (access token) or
+        // `saas` (OAuth via Adobe IMS). A `platform` field is accepted as well.
+        let platform = match kind.or(setting_str(fields, "platform")?) {
             None | Some("paas") => Platform::Paas,
             Some("saas") => Platform::Saas,
-            Some(_) => return Err(Error::Config("platform must be 'paas' or 'saas'".into())),
+            Some(other) => {
+                return Err(Error::Config(format!(
+                    "unsupported connection type or platform '{other}'"
+                )));
+            }
         };
         let (base_url, store_code) = match platform {
             Platform::Paas => (

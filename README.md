@@ -96,27 +96,40 @@ result (default) or the whole response as one item.
 ## Authentication and connections
 
 No host name is built into the package, and nothing has to be approved per
-shop. The package declares one credential type, **Adobe Commerce connection**,
-which plays the role of a mage-remote-run connection profile:
+shop. The node's credential picker offers two connection types, like
+mage-remote-run connection profiles:
+
+**Adobe Commerce connection (access token)** – Magento Open Source, Mage-OS,
+Adobe Commerce on-premises and Cloud PaaS (`<url>/rest[/<store>]/V1/…`):
 
 | Field | Meaning |
 |---|---|
-| **Service URL** | The shop origin, any public HTTPS URL such as `https://shop.example.com` (no port or path). For SaaS the API origin, e.g. `https://na1.api.commerce.adobe.com`. |
-| **Access token** | Sent as `Authorization: Bearer <token>`: an integration access token (requires *Stores → Configuration → Services → OAuth → Consumer Settings → Allow OAuth Access Tokens to be used as standalone Bearer tokens*), an admin token, or for SaaS an Adobe IMS access token. |
-| **Platform** | *Magento Open Source / Mage-OS / Adobe Commerce* (`<url>/rest[/<store>]/V1/…`) or *Adobe Commerce as a Cloud Service* (`<url>/<tenant>/V1/…`). |
-| **Store code** | Optional store scope for PaaS, such as `default` or `all`. |
-| **Tenant ID** | Required for SaaS. |
+| **Service URL** | The shop origin, e.g. `https://shop.example.com` (no port or path). |
+| **Access token** | An integration access token (requires *Stores → Configuration → Services → OAuth → Consumer Settings → Allow OAuth Access Tokens to be used as standalone Bearer tokens*) or an admin token, sent as Bearer. |
+| **Store code** | Optional store scope such as `default` or `all`. |
 
-Create one connection per shop. **Test connection** runs
-`GET /rest/V1/store/storeViews` on the Service URL (PaaS). The plugin receives
-only the URL and the public fields; Wormation keeps the token and sends it only
-to the connection's Service URL. To move a connection to another shop, create a
-new one.
+**Test connection** runs `GET /rest/V1/store/storeViews`.
 
-**SaaS:** IMS access tokens expire after 24 hours, so a SaaS connection needs a
-fresh token daily until the plugin uses Wormation's OAuth 2 client-credentials
-strategy (planned). The connection test checks a PaaS path and does not apply
-to SaaS.
+**Adobe Commerce as a Cloud Service (OAuth)** – SaaS (`<url>/<tenant>/V1/…`):
+
+| Field | Meaning |
+|---|---|
+| **Service URL** | The API origin, e.g. `https://na1.api.commerce.adobe.com`. |
+| **Client ID**, **Client secret** | Server-to-server credentials from the Adobe Developer Console. |
+| **Tenant ID** | Your Commerce tenant ID. |
+
+Wormation requests an access token from
+`https://ims-na1.adobelogin.com/ims/token/v3` with the client credentials (in the
+request body) and the scope
+`openid,AdobeID,email,profile,additional_info.roles,additional_info.projectedProductContext,commerce.accs`,
+refreshes it before it expires and sends it as Bearer. The administrator
+approves `ims-na1.adobelogin.com` together with this type. There is no
+connection test for SaaS (the test path cannot contain the tenant ID).
+
+Create one connection per shop. The plugin receives only the connection type,
+Service URL and public fields; Wormation keeps tokens and secrets and sends
+them only to the connection's Service URL (or the token URL). To move a
+connection to another shop, create a new one.
 
 ### Not supported
 
@@ -139,11 +152,11 @@ lists.
 1. Install the package from the Wormation marketplace (GitHub, topic
    `wormation-plugin`) or upload the `.wormation-plugin` file under **Admin
    settings → Plugins → Upload package**.
-2. In the activation dialog (or **Manage capabilities**) approve the **Adobe
-   Commerce connection** type and select **Enable**.
+2. In the activation dialog (or **Manage capabilities**) approve the connection
+   types you need; for SaaS also approve the host `ims-na1.adobelogin.com`.
+   Select **Enable**.
 3. Add **Adobe Commerce** to a flow, create a connection with **+** beside the
-   picker (Service URL, token, platform; use **Test connection**) and choose an
-   operation. Start with **Connection: Test**.
+   picker and choose an operation. Start with **Connection: Test**.
 
 Upgrading: credentials belong to a package version. Create a credential for
 the new version and select it in a draft; keep the old version enabled while
