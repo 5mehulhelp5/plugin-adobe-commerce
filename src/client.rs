@@ -213,6 +213,9 @@ impl<'t, T: Transport> Client<'t, T> {
             headers,
             body,
         };
+        // For "not found" errors, name the called address (without the query,
+        // which can hold filter values) so a wrong host or path is obvious.
+        let called = format!("{method} {}", self.url(endpoint, &[]));
         self.requests += 1;
         let response = self.transport.fetch(request).map_err(|message| ApiError {
             status: None,
@@ -232,6 +235,11 @@ impl<'t, T: Transport> Client<'t, T> {
                 Value::String(text) => text.chars().take(500).collect(),
                 other => other.to_string(),
             });
+            let message = if response.status == 404 {
+                format!("{message} ({called})")
+            } else {
+                message
+            };
             Err(ApiError {
                 status: Some(response.status),
                 message,
@@ -337,7 +345,7 @@ mod tests {
         assert_eq!(error.status, Some(404));
         assert_eq!(
             error.to_string(),
-            "Magento API error 404: The \"sku\" product with \"X\" wasn't found."
+            "Magento API error 404: The \"sku\" product with \"X\" wasn't found. (GET https://shop.test/rest/V1/products/X)"
         );
 
         let named = json!({"message": "No such entity with %fieldName = %fieldValue", "parameters": {"fieldName": "id", "fieldValue": 7}});

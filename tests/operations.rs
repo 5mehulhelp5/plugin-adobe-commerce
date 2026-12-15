@@ -1442,6 +1442,22 @@ fn execute_once_and_platforms() {
     ops::execute(&cfg, &[], &mut saas).unwrap();
     assert_eq!(saas.0, ["https://na1.api.commerce.adobe.com/T1/V1/modules"]);
 
+    // The Admin URL host is rejected with the matching REST endpoint host.
+    let cfg = config(
+        "module.list",
+        json!({"credential": {"type": "saas", "origin": "https://na1-sandbox.admin.commerce.adobe.com",
+            "fields": {"instance_id": "T2"}}}),
+    );
+    match ops::execute(&cfg, &[], &mut Saas(vec![])) {
+        Err(Error::Config(message)) => {
+            assert!(
+                message.contains("https://na1-sandbox.api.commerce.adobe.com"),
+                "{message}"
+            )
+        }
+        other => panic!("{other:?}"),
+    }
+
     // The OAuth connection type implies SaaS (Wormation passes the type ID).
     let mut saas = Saas(vec![]);
     let cfg = config(
@@ -1573,7 +1589,7 @@ fn api_errors_surface_magento_messages() {
     match run("product.get", json!({"sku": "X"}), json!([]), &mut mock) {
         Err(Error::Execution(message)) => assert_eq!(
             message,
-            "Magento API error 404: The product that was requested doesn't exist. Verify the product and try again."
+            "Magento API error 404: The product that was requested doesn't exist. Verify the product and try again. (GET https://shop.test/rest/V1/products/X)"
         ),
         other => panic!("{other:?}"),
     }

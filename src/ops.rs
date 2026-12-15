@@ -447,6 +447,13 @@ impl Settings {
                 setting_str(fields, "store_code")?.map(str::to_owned),
             ),
             Platform::Saas => {
+                // A common mix-up: the Admin URL host from Cloud Manager.
+                let host = origin.split("://").nth(1).unwrap_or_default();
+                if let Some(region) = host.strip_suffix(".admin.commerce.adobe.com") {
+                    return Err(Error::Config(format!(
+                        "{origin} is the Admin URL; use the REST endpoint host https://{region}.api.commerce.adobe.com"
+                    )));
+                }
                 // `instance_id` (Adobe's name); `tenant_id` is still accepted.
                 let tenant = match setting_str(fields, "instance_id")? {
                     Some(id) => id,
