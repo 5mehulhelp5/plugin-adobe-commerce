@@ -208,10 +208,14 @@ For signed installations append `--signing-key /path/to/seed` once to sign
 all three bundles. Install the files in `target/shared/` in this order:
 
 1. `adobe-commerce-credentials.wormation-plugin` is data only. It defines
-   `paas` (access token) and `saas` (Adobe IMS OAuth) in `provider/manifest.toml`.
+   `paas` (access token) and `saas` (Adobe IMS OAuth). Set
+   `PROVIDER_MANIFEST=../credential-provider-adobe-commerce/manifest.toml`
+   to build against the standalone repository instead of the bundled 1.0.0
+   fixture. Under **Manage credential types**, approve the types and IMS
+   host, then create a provider-owned account under **Credentials**.
 2. `adobe-commerce.wormation-plugin` provides the regular Commerce node.
-   Approve the required types and the IMS host for OAuth, enable it, and
-   save a connection from **Credentials**.
+   Approve the required types and the IMS host for OAuth, select the account
+   under **Reuse existing credentials** and enable it.
 3. `order-sync.wormation-plugin` is an independent read-only fixture. In
    **Manage capabilities**, approve its types and destinations separately.
    Under **Reuse existing credentials** select the saved connection and
