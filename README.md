@@ -9,9 +9,9 @@ It is a Rust port of the REST features of
 endpoints, payloads, filter syntax and fallbacks, exposed as one workflow node
 (`adobecommerce.api`, shown as **Adobe Commerce**) with an **Operation** select.
 
-Requires Wormation **v0.22.0** or later: the node reads its shop URL and
-platform from the selected connection credential (plan 182), and the package
-ships its own icon (`icons/commerce.svg`).
+Starting with **v0.6.0**, this node requires Wormation **v0.23.0** or later
+and the [Adobe Commerce credential provider v1.0.0](https://github.com/wormation/credential-provider-adobe-commerce/releases/tag/v1.0.0).
+The provider owns the connections. Each plugin needs a separate grant to reuse them.
 
 Adobe, Adobe Commerce and Magento are trademarks of Adobe. This plugin is not
 affiliated with or endorsed by Adobe; it uses its own icon, not Adobe's logos.
@@ -168,18 +168,20 @@ lists.
 
 ## Install
 
-1. Install the package from the Wormation marketplace (GitHub, topic
-   `wormation-plugin`) or upload the `.wormation-plugin` file under **Admin
-   settings → Plugins → Upload package**.
-2. In the activation dialog (or **Manage capabilities**) approve the connection
-   types you need; for SaaS also approve the host `ims-na1.adobelogin.com`.
-   Select **Enable**.
-3. Add **Adobe Commerce** to a flow, create a connection with **+** beside the
-   picker and choose an operation. Start with **Connection: Test**.
+1. Install **adobe-commerce-credentials v1.0.0** from the marketplace or
+   upload its bundle under **Admin settings → Plugins → Upload package**.
+   In **Manage credential types**, approve the types you need and, for SaaS,
+   `ims-na1.adobelogin.com`.
+2. Under **Credentials**, create a connection labelled **Provider: adobe-commerce-credentials**.
+3. Install **adobe-commerce**. In **Manage capabilities**, approve the required
+   types and destinations, grant access to the connection under **Reuse existing
+   credentials**, and enable the plugin.
+4. Add **Adobe Commerce** to a draft, select the connection and run **Connection: Test**.
 
-Upgrading: credentials belong to a package version. Create a credential for
-the new version and select it in a draft; keep the old version enabled while
-published flows still use it.
+**Upgrading from v0.5.0 or earlier:** standalone connections do not migrate
+automatically. Recreate them under the provider, replace the old nodes in a
+draft and test before publishing. Keep the old plugin enabled while published
+flows or active runs depend on it.
 
 ## Examples
 
@@ -215,9 +217,8 @@ Custom endpoint:
 
 ## Shared credentials and order-sync fixture
 
-With a Wormation build supporting credential providers, create three tenant
-bundles from this checkout. `manifest.toml` remains the standalone release;
-`manifest-shared.toml` is its opt-in shared variant with a distinct version.
+To test two plugins sharing one connection, build the provider, the release
+node and an independent order-sync fixture from this checkout.
 
 ```sh
 cargo test --locked --workspace
@@ -260,8 +261,7 @@ Prerequisites: Rust 1.99 with `rustup target add wasm32-unknown-unknown`,
 `cargo install wasm-tools --version 1.264.0 --locked`, Python 3.11+, and
 `wormation-server` on `PATH` (or `WORMATION_SERVER=/abs/path/to/wormation-server`).
 Built against Wormation v0.17.1 (SDK `9ed1b9e`), WIT `wormation:node@0.2.0`.
-The `wormation-server` used for `check.py` must be v0.22.0 or later
-(connection credentials).
+Use `wormation-server` v0.23.0 or later for provider-aware packaging and checks.
 
 With [just](https://just.systems/) installed, run `just package` to build
 `plugin.wasm` and create `adobe-commerce.wormation-plugin` in the repository
@@ -270,7 +270,7 @@ use `WORMATION_SERVER`, then `wormation-server` on `PATH`, then
 `../wormation/target/debug/wormation-server`. Run `just` to list recipes.
 
 Without `just`, run `sh build.sh` followed by
-`wormation-server plugin pack --manifest manifest.toml --component plugin.wasm --output adobe-commerce.wormation-plugin`
+`wormation-server plugin pack --manifest manifest.toml --provider-manifest provider/manifest.toml --component plugin.wasm --output adobe-commerce.wormation-plugin`
 using a fresh output filename.
 
 ```sh

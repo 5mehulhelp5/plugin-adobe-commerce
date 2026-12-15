@@ -2,6 +2,7 @@ name: Check Wormation plugin
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 permissions:
   contents: read
@@ -12,7 +13,43 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: wormation/plugin-release-action@v1.4.0
+      # plugin-release-action v1.4.0 still ships the pre-provider host.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          working-directory: .
-          language: auto
+          repository: wormation/wormation
+          ref: 091c717b5af361eece13c821ff6086fa5f65fc6f # v0.23.0
+          path: host
+          persist-credentials: false
+      - run: |
+          rustup toolchain install 1.99.0 --profile minimal --target wasm32-unknown-unknown
+          echo RUSTUP_TOOLCHAIN=1.99.0 >> "$GITHUB_ENV"
+      - run: cargo test --locked --workspace
+      - run: cargo build --locked -p wormation-server
+        working-directory: host
+        env:
+          CARGO_PROFILE_DEV_DEBUG: '0'
+          CARGO_INCREMENTAL: '0'
+      - run: cargo install wasm-tools --version 1.264.0 --locked
+      - run: sh build.sh
+      - run: python3 check.py
+        env:
+          WORMATION_SERVER: ${{ github.workspace }}/host/target/debug/wormation-server
+      - if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: commerce
+          path: adobe-commerce-*.wormation-plugin
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: commerce
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --notes "Requires Wormation v0.23.0+ and [Adobe Commerce credentials v1.0.0](https://github.com/wormation/credential-provider-adobe-commerce/releases/tag/v1.0.0). Install the provider first. Recreate standalone connections under the provider and grant access under Reuse existing credentials." "adobe-commerce-${GITHUB_REF_NAME#v}.wormation-plugin"
+        env:
+          GH_TOKEN: ${{ github.token }}

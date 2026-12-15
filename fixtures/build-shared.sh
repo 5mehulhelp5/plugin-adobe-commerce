@@ -10,6 +10,6 @@ wasm-tools component new target/wasm32-unknown-unknown/release/guest.wasm -o "$o
 wasm-tools component new target/wasm32-unknown-unknown/release/order_sync.wasm -o "$out/order-sync.wasm"
 provider=${PROVIDER_MANIFEST:-provider/manifest.toml}
 "$server" plugin pack --manifest "$provider" --output "$out/adobe-commerce-credentials.wormation-plugin" "$@"
-"$server" plugin pack --manifest manifest-shared.toml --provider-manifest "$provider" --component "$out/commerce.wasm" --output "$out/adobe-commerce.wormation-plugin" "$@"
+"$server" plugin pack --manifest manifest.toml --provider-manifest "$provider" --component "$out/commerce.wasm" --output "$out/adobe-commerce.wormation-plugin" "$@"
 "$server" plugin pack --manifest fixtures/order-sync/manifest.toml --provider-manifest "$provider" --component "$out/order-sync.wasm" --output "$out/order-sync.wormation-plugin" "$@"
 mv "$out"/* target/shared/

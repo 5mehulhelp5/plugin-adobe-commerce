@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import tomllib
 
 cli = [os.getenv("WORMATION_SERVER", "wormation-server"), "plugin"]
 component = Path("plugin.wasm")
@@ -23,10 +24,16 @@ with tempfile.TemporaryDirectory() as tmp:
     tmp_path = Path(tmp)
     bundle = tmp_path / "test.wormation-plugin"
     subprocess.run(
-        [*cli, "pack", "--manifest", "manifest.toml", "--component", component, "--output", bundle],
+        [*cli, "pack", "--manifest", "manifest.toml", "--provider-manifest", "provider/manifest.toml",
+         "--component", component, "--output", bundle],
         check=True,
     )
     manifest = json.loads(bundle.read_text())["manifest"]
+    source = tomllib.loads(Path("manifest.toml").read_text())
+    assert manifest["requires_provider"] == source["requires_provider"]
+    assert manifest["requires_provider"].startswith("adobe-commerce-credentials@1.0.0#")
+    assert manifest["credential_bindings"] == source["credential_bindings"]
+    assert {t["id"] for t in manifest["credential_types"]} == {"paas", "saas"}
     assert manifest["icon"] == "plugin:commerce" and "<svg" in manifest["icons"]["commerce"], manifest
     assert manifest["credential_types"][0]["expose"] is True, manifest
 
@@ -70,5 +77,11 @@ with tempfile.TemporaryDirectory() as tmp:
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as pool:
         for future in [pool.submit(run, case) for case in cases]:
             future.result()
+
+    if os.getenv("GITHUB_REF_TYPE") == "tag":
+        version = manifest["version"]
+        if os.environ["GITHUB_REF_NAME"] != f"v{version}" or version != tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]:
+            raise SystemExit("Tag, manifest and crate versions must match")
+        Path(f"adobe-commerce-{version}.wormation-plugin").write_bytes(bundle.read_bytes())
 
 print("All plugin checks passed.")
