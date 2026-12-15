@@ -6,10 +6,11 @@ pub mod client;
 pub mod ops;
 pub mod schema;
 pub mod search;
+mod telemetry;
 pub mod template;
 
 use serde_json::Value;
-use wormation_plugin_sdk::guest::wormation::node::host::{self, HttpRequest, LogLevel};
+use wormation_plugin_sdk::guest::wormation::node::host::{self, HttpRequest};
 use wormation_plugin_sdk::guest::{self, Context, Descriptor, NodeError, NodeResult, PortItems};
 
 /// Sends requests through the Wormation host. The host enforces the approved
@@ -64,15 +65,6 @@ impl guest::exports::wormation::node::node::Guest for AdobeCommerce {
                 .map_err(|error| NodeError::Execution(error.to_string()))?,
             None => Vec::new(),
         };
-
-        let operation = config
-            .get("operation")
-            .and_then(Value::as_str)
-            .unwrap_or("product.list");
-        host::log(
-            LogLevel::Info,
-            &format!("Adobe Commerce {operation} for {} item(s)", items.len()),
-        );
 
         let output =
             ops::execute(config, &items, &mut HostTransport).map_err(|error| match error {

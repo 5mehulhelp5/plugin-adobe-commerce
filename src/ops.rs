@@ -1605,6 +1605,7 @@ impl<T: Transport> Runner<'_, '_, T> {
         {
             Ok(order) => Ok(vec![order]),
             Err(error) if is_client_error(&error) => {
+                crate::telemetry::fallback();
                 let mut criteria = Criteria::default();
                 criteria.add_filter("increment_id", &id, "eq");
                 let found = self.client.get("V1/orders", &criteria.to_params())?;
@@ -1641,6 +1642,7 @@ impl<T: Transport> Runner<'_, '_, T> {
     }
 
     fn shipment_by_increment(&mut self, id: &str) -> Result<Vec<Value>> {
+        crate::telemetry::fallback();
         let mut criteria = Criteria::default();
         criteria.add_filter("increment_id", id, "eq");
         let found = items_of(self.client.get("V1/shipments", &criteria.to_params())?);
@@ -1851,6 +1853,7 @@ pub fn execute<T: Transport>(
             .and_then(Value::as_str)
             .unwrap_or("items")
             == "items";
+    crate::telemetry::operation(settings.platform, batch, settings.execute_once);
     let targets: Vec<&Value> = if items.is_empty() || settings.execute_once || batch {
         vec![items.first().unwrap_or(&empty)]
     } else {
@@ -1858,6 +1861,7 @@ pub fn execute<T: Transport>(
     };
     let mut output = Vec::new();
     for (index, item) in targets.into_iter().enumerate() {
+        let _span = crate::telemetry::item();
         let params = Params::new(config, item, index, settings.operation);
         output.extend(runner.run(&params, items)?);
     }

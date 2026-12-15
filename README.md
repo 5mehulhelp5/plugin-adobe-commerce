@@ -16,6 +16,26 @@ ships its own icon (`icons/commerce.svg`).
 Adobe, Adobe Commerce and Magento are trademarks of Adobe. This plugin is not
 affiliated with or endorsed by Adobe; it uses its own icon, not Adobe's logos.
 
+## OpenTelemetry
+
+On a Wormation worker with node telemetry support, the host creates a
+`plugin.operation` span for `adobecommerce.api` and a client span per REST
+send. Search for `wormation.plugin.operation=order.get`. A lookup by increment
+ID can include a failed first request, a search and a successful fetch.
+Check the **operation** outcome before treating an HTTP error as a failed node.
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` on the server and workers. To continue a trace
+in an instrumented Magento backend, add its exact origin (for example
+`https://shop.example.com`) to `WORMATION_TRACE_ORIGINS` on the worker.
+The host sends `traceparent` after destination and credential checks. No
+collector permissions or tokens are required in this package.
+
+The guest reports platform, batch/run-once mode, item boundaries and fallbacks
+using fixed trace events. Set `WORMATION_PLUGIN_ITEM_SPANS=true` for per-item
+spans. Neither custom request paths nor input values are used as operation names.
+Older hosts treat the events as trace logs. Worker Prometheus metrics include
+`wormation_plugin_operation_duration_seconds` and `wormation_plugin_work_total`.
+
 ## Operations
 
 | Area | Operations |
@@ -241,8 +261,17 @@ Prerequisites: Rust 1.99 with `rustup target add wasm32-unknown-unknown`,
 `wormation-server` on `PATH` (or `WORMATION_SERVER=/abs/path/to/wormation-server`).
 Built against Wormation v0.17.1 (SDK `9ed1b9e`), WIT `wormation:node@0.2.0`.
 The `wormation-server` used for `check.py` must be v0.22.0 or later
-(connection credentials). To build a package locally run
-`wormation-server plugin pack --manifest manifest.toml --component plugin.wasm --output adobe-commerce.wormation-plugin`.
+(connection credentials).
+
+With [just](https://just.systems/) installed, run `just package` to build
+`plugin.wasm` and create `adobe-commerce.wormation-plugin` in the repository
+root. Rebuilding replaces the bundle only after packing succeeds. The recipes
+use `WORMATION_SERVER`, then `wormation-server` on `PATH`, then
+`../wormation/target/debug/wormation-server`. Run `just` to list recipes.
+
+Without `just`, run `sh build.sh` followed by
+`wormation-server plugin pack --manifest manifest.toml --component plugin.wasm --output adobe-commerce.wormation-plugin`
+using a fresh output filename.
 
 ```sh
 cargo test        # operations against an in-memory Magento mock (native)
