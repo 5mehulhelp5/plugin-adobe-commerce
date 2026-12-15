@@ -39,6 +39,8 @@ lines = [
     f"kinds = {json.dumps(source['kinds'])}",
     f"hosts = {json.dumps(hosts)}",
 ]
+if "icon" in source:
+    lines.append(f"icon = {json.dumps(source['icon'])}")
 if auth == "http":
     lines += ["tenant_hosts = true", "http_credential = true"]
 else:
@@ -54,6 +56,11 @@ else:
     for table in ("credential_types", "credential_bindings"):
         for entry in source[table]:
             lines += ["", f"[[{table}]]"] + [f"{k} = {value(v)}" for k, v in entry.items()]
+# Icon paths are relative to manifest.toml; the generated manifest lives elsewhere.
+if source.get("icons"):
+    lines += ["", "[icons]"] + [
+        f"{name} = {json.dumps(os.path.abspath(path))}" for name, path in source["icons"].items()
+    ]
 open(sys.argv[1], "w").write("\n".join(lines) + "\n")
 PY
 

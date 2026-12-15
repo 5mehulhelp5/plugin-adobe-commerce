@@ -41,7 +41,7 @@ impl guest::exports::wormation::node::node::Guest for AdobeCommerce {
             display_name: "Adobe Commerce".into(),
             category: "Integrations".into(),
             description: "Calls the Magento Open Source, Mage-OS and Adobe Commerce (PaaS and SaaS) REST API: stores, customers, orders, products, inventory, carts, shipments, tax, B2B companies, webhooks, events, imports and custom requests.".into(),
-            icon: "package".into(),
+            icon: "plugin:commerce".into(),
             inputs: vec!["main".into()],
             outputs: vec!["main".into()],
             dynamic_outputs: false,

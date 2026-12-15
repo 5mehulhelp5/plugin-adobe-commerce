@@ -33,6 +33,9 @@ with tempfile.TemporaryDirectory() as tmp:
         check=True,
         env={**os.environ, "ADOBE_COMMERCE_AUTH": "http", "OUTPUT": str(http_bundle)},
     )
+    for packed in (bundle, http_bundle):
+        manifest = json.loads(packed.read_text())["manifest"]
+        assert manifest["icon"] == "plugin:commerce" and "<svg" in manifest["icons"]["commerce"], packed
     # Optional fixed hosts are validated before packing.
     proc = subprocess.run(
         ["sh", "pack.sh"],

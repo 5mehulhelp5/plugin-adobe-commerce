@@ -1,5 +1,5 @@
 # Wormation tenant package manifest. `hosts_from_credentials` needs Wormation
-# v0.19.0 or later.
+# v0.19.0 or later, `icon` and `[icons]` v0.20.0 or later.
 #
 # No host is hardcoded: each "Adobe Commerce access token" credential stores
 # the Service URL of one shop (any public HTTPS URL), and the plugin may call
@@ -8,6 +8,7 @@ id = "adobe-commerce"
 version = "0.3.0"
 kinds = ["adobecommerce.api"]
 hosts_from_credentials = true
+icon = "plugin:commerce"
 
 [[credential_types]]
 id = "access_token"
@@ -20,3 +21,6 @@ test_path = "/rest/V1/store/storeViews"
 type = "access_token"
 kinds = ["adobecommerce.api"]
 required = true
+
+[icons]
+commerce = "icons/commerce.svg"

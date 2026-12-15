@@ -9,6 +9,12 @@ It is a Rust port of the REST features of
 endpoints, payloads, filter syntax and fallbacks, exposed as one workflow node
 (`adobecommerce.api`, shown as **Adobe Commerce**) with an **Operation** select.
 
+Requires Wormation **v0.20.0** or later (credentials that carry the shop URL,
+and the package icon in `icons/commerce.svg`).
+
+Adobe, Adobe Commerce and Magento are trademarks of Adobe. This plugin is not
+affiliated with or endorsed by Adobe; it uses its own icon, not Adobe's logos.
+
 ## Operations
 
 | Area | Operations |
@@ -92,7 +98,7 @@ result (default) or the whole response as one item.
 
 No host name is built into the package, and nothing has to be approved per
 shop. The package declares its own credential type, **Adobe Commerce access
-token** (manifest `hosts_from_credentials = true`, Wormation v0.19.0 or later):
+token** (manifest `hosts_from_credentials = true`):
 
 - **Service URL**: the shop origin, any public HTTPS URL such as
   `https://shop.example.com` (no port or path). Create one credential per shop;
@@ -202,8 +208,8 @@ Prerequisites: Rust 1.99 with `rustup target add wasm32-unknown-unknown`,
 `cargo install wasm-tools --version 1.264.0 --locked`, Python 3.11+, and
 `wormation-server` on `PATH` (or `WORMATION_SERVER=/abs/path/to/wormation-server`).
 Built against Wormation v0.17.1 (SDK `9ed1b9e`), WIT `wormation:node@0.2.0`.
-The `wormation-server` used for `check.py` and `pack.sh` must be v0.19.0 or later
-(`hosts_from_credentials`).
+The `wormation-server` used for `check.py` and `pack.sh` must be v0.20.0 or later
+(`hosts_from_credentials`, package icons).
 
 ```sh
 cargo test        # operations against an in-memory Magento mock (native)
