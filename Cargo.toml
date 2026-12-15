@@ -1,6 +1,6 @@
 [package]
 name = "adobe-commerce"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "Wormation node for the Magento Open Source, Mage-OS and Adobe Commerce REST API"
 license = "MIT"

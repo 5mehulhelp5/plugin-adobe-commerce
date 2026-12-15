@@ -5,7 +5,7 @@
 # the Service URL of one shop (any public HTTPS URL), and the plugin may call
 # the shop of the credential selected on the node.
 id = "adobe-commerce"
-version = "0.2.0"
+version = "0.3.0"
 kinds = ["adobecommerce.api"]
 hosts_from_credentials = true
 
