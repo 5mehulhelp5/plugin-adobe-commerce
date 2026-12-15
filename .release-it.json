@@ -1,6 +1,11 @@
 {
   "git": {
-    "tagName": "v${version}"
+    "tagName": "v${version}",
+    "commitMessage": "chore(release): v${version}"
   },
-  "npm": false
+  "npm": false,
+  "hooks": {
+    "before:init": "cargo test --locked --quiet",
+    "after:bump": "sed -i.bak -E 's/^version = \"[^\"]+\"/version = \"${version}\"/' manifest.toml Cargo.toml && rm -f manifest.toml.bak Cargo.toml.bak && cargo update --workspace --offline --quiet"
+  }
 }

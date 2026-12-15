@@ -6,4 +6,4 @@ permissions:
   contents: write
 jobs:
   release:
-    uses: wormation/plugin-release-action/.github/workflows/release.yml@v1
+    uses: wormation/plugin-release-action/.github/workflows/release.yml@v1.1.0
