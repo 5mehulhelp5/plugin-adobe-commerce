@@ -1,12 +1,13 @@
-# Wormation tenant package manifest. `tenant_hosts` needs Wormation v0.18.0 or later.
+# Wormation tenant package manifest. `hosts_from_credentials` needs Wormation
+# v0.19.0 or later.
 #
-# No host is hardcoded: the tenant administrator approves the host names of
-# their shops under Manage capabilities, and each "Adobe Commerce access token"
-# credential stores the Service URL of one shop.
+# No host is hardcoded: each "Adobe Commerce access token" credential stores
+# the Service URL of one shop (any public HTTPS URL), and the plugin may call
+# the shop of the credential selected on the node.
 id = "adobe-commerce"
 version = "0.2.0"
 kinds = ["adobecommerce.api"]
-tenant_hosts = true
+hosts_from_credentials = true
 
 [[credential_types]]
 id = "access_token"

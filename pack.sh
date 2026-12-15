@@ -1,11 +1,12 @@
 #!/bin/sh
 # Optional packaging variants. The default package (manifest.toml) needs no
-# changes: administrators approve shop hosts when they enable the plugin.
+# changes: each credential carries the URL of its shop.
 #
 #   ADOBE_COMMERCE_AUTH=http sh pack.sh
 #       Generic Wormation HTTP credentials instead of the plugin's access token
 #       type, e.g. OAuth 2 client credentials for Adobe Commerce as a Cloud
-#       Service (SaaS). Hosts are still approved by the administrator.
+#       Service (SaaS). The administrator approves the shop hosts under
+#       Manage capabilities (tenant_hosts).
 #   ADOBE_COMMERCE_HOSTS="shop.example.com,…" sh pack.sh
 #       Additionally pre-request fixed host names (optional).
 #
@@ -37,11 +38,11 @@ lines = [
     f"version = {json.dumps(source['version'])}",
     f"kinds = {json.dumps(source['kinds'])}",
     f"hosts = {json.dumps(hosts)}",
-    "tenant_hosts = true",
 ]
 if auth == "http":
-    lines.append("http_credential = true")
+    lines += ["tenant_hosts = true", "http_credential = true"]
 else:
+    lines.append("hosts_from_credentials = true")
     def value(v):
         if isinstance(v, bool):
             return str(v).lower()
