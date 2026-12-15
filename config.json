@@ -1,0 +1,6 @@
+{
+  "baseUrl": "https://shop.example.com",
+  "platform": "paas",
+  "operation": "product.get",
+  "sku": "{sku}"
+}
