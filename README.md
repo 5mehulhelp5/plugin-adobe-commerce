@@ -193,6 +193,43 @@ Custom endpoint:
 {"operation": "rest.request", "method": "PUT", "path": "V1/products/{sku}", "data": "{\"product\": {\"price\": \"{price}\"}}"}
 ```
 
+## Shared credentials and order-sync fixture
+
+With a Wormation build supporting credential providers, create three tenant
+bundles from this checkout. `manifest.toml` remains the standalone release;
+`manifest-shared.toml` is its opt-in shared variant with a distinct version.
+
+```sh
+cargo test --locked --workspace
+WORMATION_SERVER=/absolute/path/to/wormation-server sh fixtures/build-shared.sh
+```
+
+For signed installations append `--signing-key /path/to/seed` once to sign
+all three bundles. Install the files in `target/shared/` in this order:
+
+1. `adobe-commerce-credentials.wormation-plugin` is data only. It defines
+   `paas` (access token) and `saas` (Adobe IMS OAuth) in `provider/manifest.toml`.
+2. `adobe-commerce.wormation-plugin` provides the regular Commerce node.
+   Approve the required types and the IMS host for OAuth, enable it, and
+   save a connection from **Credentials**.
+3. `order-sync.wormation-plugin` is an independent read-only fixture. In
+   **Manage capabilities**, approve its types and destinations separately.
+   Under **Reuse existing credentials** select the saved connection and
+   confirm the unsigned package if applicable. Run **Commerce order sync**
+   to read the ten most recently updated order statuses.
+
+Revoking the fixture's link leaves Commerce access intact. The two manifests
+pin the provider contract digest printed by the packer. When changing the
+contract, version the provider and both consumers, and update both pins.
+Standalone credentials are not automatically migrated to this contract.
+
+To exercise both connection types without a shop, run from the Wormation
+checkout after building the unsigned fixtures:
+
+```sh
+E2E_PROVIDER_BUNDLES="$PWD/../plugin-adobe-commerce/target/shared" just test-e2e credential-providers
+```
+
 ## Build and test
 
 Prerequisites: Rust 1.99 with `rustup target add wasm32-unknown-unknown`,

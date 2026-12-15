@@ -10,8 +10,8 @@ name = "guest"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-serde_json = { version = "1", features = ["preserve_order"] }
-wormation-plugin-sdk = { git = "https://github.com/wormation/wormation", rev = "9ed1b9e9f610d560ed6ad5be8982634b2abd0bca", features = ["guest"] }
+serde_json.workspace = true
+wormation-plugin-sdk.workspace = true
 
 [profile.release]
 opt-level = "s"
@@ -20,3 +20,8 @@ codegen-units = 1
 strip = true
 
 [workspace]
+members = ["fixtures/order-sync"]
+
+[workspace.dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+wormation-plugin-sdk = { git = "https://github.com/wormation/wormation", rev = "9ed1b9e9f610d560ed6ad5be8982634b2abd0bca", features = ["guest"] }

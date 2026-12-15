@@ -1,0 +1,29 @@
+id = "adobe-commerce-credentials"
+version = "1.0.0"
+credential_provider = true
+kinds = []
+hosts = ["ims-na1.adobelogin.com"]
+hosts_from_credentials = true
+
+[[credential_types]]
+id = "paas"
+label = "Adobe Commerce connection (access token)"
+expose = true
+test_path = "/rest/V1/store/storeViews"
+service_url = { label = "Shop URL", path = true, description = "The shop's base URL, including a subdirectory if the shop has one. The plugin calls <Shop URL>/rest/V1/…", placeholder = "https://shop.example.com" }
+fields = [
+  { name = "token", label = "Access token", secret = true, description = "Integration access token (System → Integrations; enable 'Allow OAuth Access Tokens to be used as standalone Bearer tokens') or an admin token." },
+  { name = "store_code", label = "Store code", secret = false, required = false, placeholder = "default", description = "Optional store view code for store-scoped requests, or 'all'." },
+]
+auth = { kind = "bearer", token = "token" }
+
+[[credential_types]]
+id = "saas"
+label = "Adobe Commerce as a Cloud Service (OAuth)"
+expose = true
+service_url = { label = "REST endpoint", path = true, description = "Copy the REST endpoint from the instance details in Commerce Cloud Manager; it ends with your Instance ID.", placeholder = "https://na1.api.commerce.adobe.com/<instance-id>" }
+fields = [
+  { name = "client_id", label = "Client ID", secret = false, description = "OAuth Server-to-Server credential of your Adobe Developer Console project." },
+  { name = "client_secret", label = "Client secret", secret = true },
+]
+auth = { kind = "oauth2_client_credentials", client_id = "client_id", client_secret = "client_secret", token_url = "https://ims-na1.adobelogin.com/ims/token/v3", scope = "openid,AdobeID,email,profile,additional_info.roles,additional_info.projectedProductContext,commerce.accs" }
