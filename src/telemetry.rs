@@ -1,41 +1,31 @@
-//! Telemetry v1 bridge for the pinned pre-telemetry SDK. Only static events
-//! cross the boundary; the host derives the operation from the descriptor.
+//! Native mock tests run without the WASM host imports.
 use crate::client::Platform;
-
-fn emit(_message: &'static str) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        use wormation_plugin_sdk::guest::wormation::node::host::{self, LogLevel};
-        host::log(LogLevel::Trace, _message);
-    }
-}
+use wormation_plugin_sdk::guest::telemetry;
+use wormation_plugin_sdk::guest::wormation::node::host::{self, LogLevel};
 
 pub fn operation(platform: Platform, batch: bool, once: bool) {
-    emit(match platform {
+    if !cfg!(target_arch = "wasm32") {
+        return;
+    }
+    let event = match platform {
         Platform::Paas => "wormation:telemetry@1 paas",
         Platform::Saas => "wormation:telemetry@1 saas",
-    });
+    };
+    host::log(LogLevel::Trace, event);
     if batch {
-        emit("wormation:telemetry@1 batch");
+        telemetry::batch();
     }
     if once {
-        emit("wormation:telemetry@1 once");
+        telemetry::once();
     }
 }
 
 pub fn fallback() {
-    emit("wormation:telemetry@1 fallback");
-}
-
-pub struct Item;
-
-pub fn item() -> Item {
-    emit("wormation:telemetry@1 item");
-    Item
-}
-
-impl Drop for Item {
-    fn drop(&mut self) {
-        emit("wormation:telemetry@1 end");
+    if cfg!(target_arch = "wasm32") {
+        telemetry::fallback();
     }
+}
+
+pub fn item() -> Option<telemetry::Item> {
+    cfg!(target_arch = "wasm32").then(telemetry::item)
 }

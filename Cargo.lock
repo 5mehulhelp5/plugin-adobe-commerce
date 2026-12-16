@@ -230,9 +230,9 @@ dependencies = [
 
 [[package]]
 name = "wit-bindgen"
-version = "0.64.1"
+version = "0.64.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e39ee55f27363e394170791f507cfad3e6168c0ac7bd14a243c08f410855b46"
+checksum = "d21697886cf446ab875ae73f86177a988995a70b3b64f630564bcfb5a332f8e1"
 dependencies = [
  "wit-bindgen-rust-macro",
 ]
@@ -319,8 +319,9 @@ dependencies = [
 
 [[package]]
 name = "wormation-plugin-sdk"
-version = "0.17.1"
-source = "git+https://github.com/wormation/wormation?rev=9ed1b9e9f610d560ed6ad5be8982634b2abd0bca#9ed1b9e9f610d560ed6ad5be8982634b2abd0bca"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b773d0798253f7c795252b3101d6a9e908c7e6717ad4bd0f6889afc60a35d903"
 dependencies = [
  "serde_json",
  "wit-bindgen",
