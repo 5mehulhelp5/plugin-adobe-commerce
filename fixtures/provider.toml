@@ -1,3 +1,4 @@
+# Legacy provider for the shared-account tests only.
 id = "adobe-commerce-credentials"
 version = "1.0.0"
 credential_provider = true

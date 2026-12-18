@@ -13,7 +13,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      # plugin-release-action v1.4.0 still ships the pre-provider host.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: wormation/wormation
@@ -50,6 +49,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: commerce
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --notes "Requires Wormation v0.23.0+ and [Adobe Commerce credentials v1.0.0](https://github.com/wormation/credential-provider-adobe-commerce/releases/tag/v1.0.0). Install the provider first. Recreate standalone connections under the provider and grant access under Reuse existing credentials." "adobe-commerce-${GITHUB_REF_NAME#v}.wormation-plugin"
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --notes "Requires Wormation v0.23.0+. Includes PaaS and SaaS credentials. Recreate v0.6.x provider connections in Adobe Commerce and test replacement nodes in a draft. Keep the provider and previous plugin available for existing flows." "adobe-commerce-${GITHUB_REF_NAME#v}.wormation-plugin"
         env:
           GH_TOKEN: ${{ github.token }}

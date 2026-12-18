@@ -9,9 +9,8 @@ It is a Rust port of the REST features of
 endpoints, payloads, filter syntax and fallbacks, exposed as one workflow node
 (`adobecommerce.api`, shown as **Adobe Commerce**) with an **Operation** select.
 
-Starting with **v0.6.0**, this node requires Wormation **v0.23.0** or later
-and the [Adobe Commerce credential provider v1.0.0](https://github.com/wormation/credential-provider-adobe-commerce/releases/tag/v1.0.0).
-The provider owns the connections. Each plugin needs a separate grant to reuse them.
+Starting with **v0.7.0**, one package includes the node and both connection
+types. Install it on Wormation **v0.23.0** or later.
 
 Adobe, Adobe Commerce and Magento are trademarks of Adobe. This plugin is not
 affiliated with or endorsed by Adobe; it uses its own icon, not Adobe's logos.
@@ -115,8 +114,8 @@ result (default) or the whole response as one item.
 
 ## Authentication and connections
 
-No host name is built into the package, and nothing has to be approved per
-shop. The node's credential picker offers two connection types, like
+Shop hosts come from the selected connection. Only SaaS needs the fixed
+Adobe IMS host. The node's credential picker offers two connection types, like
 mage-remote-run connection profiles:
 
 **Adobe Commerce connection (access token)** – Magento Open Source, Mage-OS,
@@ -168,20 +167,20 @@ lists.
 
 ## Install
 
-1. Install **adobe-commerce-credentials v1.0.0** from the marketplace or
-   upload its bundle under **Admin settings → Plugins → Upload package**.
-   In **Manage credential types**, approve the types you need and, for SaaS,
-   `ims-na1.adobelogin.com`.
-2. Under **Credentials**, create a connection labelled **Provider: adobe-commerce-credentials**.
-3. Install **adobe-commerce**. In **Manage capabilities**, approve the required
-   types and destinations, grant access to the connection under **Reuse existing
-   credentials**, and enable the plugin.
+1. Install **adobe-commerce** from the Marketplace or upload the single
+   `.wormation-plugin` file under **Admin settings → Plugins → Upload package**.
+2. In **Manage capabilities**, approve the connection types you need and,
+   for SaaS, `ims-na1.adobelogin.com`. Enable the plugin.
+3. Under **Credentials**, create an Adobe Commerce connection.
 4. Add **Adobe Commerce** to a draft, select the connection and run **Connection: Test**.
 
-**Upgrading from v0.5.0 or earlier:** standalone connections do not migrate
-automatically. Recreate them under the provider, replace the old nodes in a
-draft and test before publishing. Keep the old plugin enabled while published
-flows or active runs depend on it.
+**Upgrading from v0.6.x:** Connections owned by `adobe-commerce-credentials`
+stay with that provider. Create new connections in **Adobe Commerce** using
+the same endpoints and secrets. Keep the provider installed while any consumers
+depend on it. For older standalone versions, check **Manage capabilities →
+Reuse existing credentials** for compatible connections. Replace pinned nodes
+in a draft and test before publishing. Keep previous versions enabled while
+published flows or active runs depend on them.
 
 ## Examples
 
@@ -217,8 +216,9 @@ Custom endpoint:
 
 ## Shared credentials and order-sync fixture
 
-To test two plugins sharing one connection, build the provider, the release
-node and an independent order-sync fixture from this checkout.
+For legacy shared-account tests only, build the provider, a provider-based
+Commerce node and an independent order-sync node using the manifests in
+`fixtures/`. These bundles are separate from the single-package release.
 
 ```sh
 cargo test --locked --workspace
@@ -229,12 +229,10 @@ For signed installations append `--signing-key /path/to/seed` once to sign
 all three bundles. Install the files in `target/shared/` in this order:
 
 1. `adobe-commerce-credentials.wormation-plugin` is data only. It defines
-   `paas` (access token) and `saas` (Adobe IMS OAuth). Set
-   `PROVIDER_MANIFEST=../credential-provider-adobe-commerce/manifest.toml`
-   to build against the standalone repository instead of the bundled 1.0.0
-   fixture. Under **Manage credential types**, approve the types and IMS
+   `paas` (access token) and `saas` (Adobe IMS OAuth).
+   Under **Manage credential types**, approve the types and IMS
    host, then create a provider-owned account under **Credentials**.
-2. `adobe-commerce.wormation-plugin` provides the regular Commerce node.
+2. `adobe-commerce.wormation-plugin` provides the legacy Commerce consumer.
    Approve the required types and the IMS host for OAuth, select the account
    under **Reuse existing credentials** and enable it.
 3. `order-sync.wormation-plugin` is an independent read-only fixture. In
@@ -271,7 +269,7 @@ use `WORMATION_SERVER`, then `wormation-server` on `PATH`, then
 `../wormation/target/debug/wormation-server`. Run `just` to list recipes.
 
 Without `just`, run `sh build.sh` followed by
-`wormation-server plugin pack --manifest manifest.toml --provider-manifest provider/manifest.toml --component plugin.wasm --output adobe-commerce.wormation-plugin`
+`wormation-server plugin pack --manifest manifest.toml --component plugin.wasm --output adobe-commerce.wormation-plugin`
 using a fresh output filename.
 
 ```sh

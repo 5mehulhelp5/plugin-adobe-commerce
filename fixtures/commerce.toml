@@ -1,0 +1,19 @@
+# Shared-account test consumer, frozen at the last provider-based release.
+id = "adobe-commerce"
+version = "0.6.1"
+kinds = ["adobecommerce.api"]
+requires_provider = "adobe-commerce-credentials@1.0.0#60a42d2f5a3285e70f0ea8e8614a8f8f62b143c2bafa814fc98e42ee4dbb3769"
+icon = "plugin:commerce"
+
+[[credential_bindings]]
+type = "paas"
+kinds = ["adobecommerce.api"]
+required = true
+
+[[credential_bindings]]
+type = "saas"
+kinds = ["adobecommerce.api"]
+required = true
+
+[icons]
+commerce = "icons/commerce.svg"

@@ -24,18 +24,28 @@ with tempfile.TemporaryDirectory() as tmp:
     tmp_path = Path(tmp)
     bundle = tmp_path / "test.wormation-plugin"
     subprocess.run(
-        [*cli, "pack", "--manifest", "manifest.toml", "--provider-manifest", "provider/manifest.toml",
+        [*cli, "pack", "--manifest", "manifest.toml",
          "--component", component, "--output", bundle],
         check=True,
     )
     manifest = json.loads(bundle.read_text())["manifest"]
     source = tomllib.loads(Path("manifest.toml").read_text())
-    assert manifest["requires_provider"] == source["requires_provider"]
-    assert manifest["requires_provider"].startswith("adobe-commerce-credentials@1.0.0#")
-    assert manifest["credential_bindings"] == source["credential_bindings"]
-    assert {t["id"] for t in manifest["credential_types"]} == {"paas", "saas"}
+    assert not manifest.get("requires_provider") and not manifest.get("credential_provider")
+    assert manifest["hosts_from_credentials"] and manifest["hosts"] == ["ims-na1.adobelogin.com"]
+    assert manifest["credential_bindings"] == [
+        {"type": name, "kinds": ["adobecommerce.api"], "required": True}
+        for name in ("paas", "saas")
+    ]
+    assert manifest["credential_types"] == source["credential_types"]
+    paas, saas = manifest["credential_types"]
+    assert paas["id"] == "paas" and paas["auth"] == {"kind": "bearer", "token": "token"}
+    assert saas["id"] == "saas" and saas["auth"]["kind"] == "oauth2_client_credentials"
+    assert saas["auth"]["token_url"] == "https://ims-na1.adobelogin.com/ims/token/v3"
+    for contract, secret in [(paas, "token"), (saas, "client_secret")]:
+        assert contract["expose"] is True
+        assert [f["name"] for f in contract["fields"] if f.get("secret")] == [secret]
+        assert all("default" not in f for f in contract["fields"])
     assert manifest["icon"] == "plugin:commerce" and "<svg" in manifest["icons"]["commerce"], manifest
-    assert manifest["credential_types"][0]["expose"] is True, manifest
 
     def write_json(name, value):
         path = tmp_path / name

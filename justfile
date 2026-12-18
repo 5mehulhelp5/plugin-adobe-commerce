@@ -8,14 +8,14 @@ export WORMATION_SERVER := env('WORMATION_SERVER', `command -v wormation-server 
 build:
     sh build.sh
 
-# Package the Commerce node with its pinned provider contract.
+# Package the Commerce node and both credential types.
 package: build
     #!/bin/sh
     set -eu
     out=$(mktemp -d .pack.XXXXXX)
     trap 'rm -rf "$out"' EXIT
     bundle=adobe-commerce.wormation-plugin
-    "$WORMATION_SERVER" plugin pack --manifest manifest.toml --provider-manifest provider/manifest.toml --component plugin.wasm --output "$out/$bundle"
+    "$WORMATION_SERVER" plugin pack --manifest manifest.toml --component plugin.wasm --output "$out/$bundle"
     mv "$out/$bundle" "$bundle"
     echo "Created $bundle"
 
