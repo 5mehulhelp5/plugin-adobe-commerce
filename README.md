@@ -4,9 +4,8 @@ A [Wormation](https://docs.wormation.com/) WebAssembly node for the REST API of
 **Magento Open Source**, **Mage-OS** and **Adobe Commerce** (on-premises, Cloud
 PaaS and Adobe Commerce as a Cloud Service / SaaS).
 
-It is a Rust port of the REST features of
-[mage-remote-run](https://github.com/muench-dev/mage-remote-run): the same
-endpoints, payloads, filter syntax and fallbacks, exposed as one workflow node
+It extends the REST features of
+[mage-remote-run](https://github.com/muench-dev/mage-remote-run), exposed as one workflow node
 (`adobecommerce.api`, shown as **Adobe Commerce**) with an **Operation** select.
 
 Starting with **v0.7.0**, one package includes the node and both connection
@@ -42,16 +41,21 @@ Older hosts treat the events as trace logs. Worker Prometheus metrics include
 | REST | Custom request (any method/path, query parameters, JSON body, optional filters/sort) |
 | Connection | Test (`GET V1/store/storeViews`) |
 | Modules | List |
-| Websites, store groups, store views | List (local filters/sort/paging), get, search by code or name, update, delete |
-| Store configs | List |
+| Websites, store groups, store views | List, get, exact code lookup, search, hierarchy, default group/view, active views, assigned groups/views, root category. Updates and deletes require additional shop routes. |
+| Store configs and directory | List, get config by view ID, resolve store context, locales and time zones in use, countries, regions, currency rates |
 | Customers | List, search by email, get, create, update, delete, resend confirmation email |
-| Customer groups | List |
-| Orders | List (status, email, store, date range filters), latest, search by increment ID, get by ID **or** increment ID, add comment / change status, cancel, hold, unhold |
+| Customer groups | List, get |
+| Orders | List, latest, search, get, create/save entity, save address, email, get/set status, status history, comments, cancel, hold, unhold, offline refund, list/get items |
+| Order reference data | Core states and observed state/status pairs |
+| Invoices | List, get, create for order, save, capture, void, refund, email, list/add comments |
+| Credit memos | List, get, save, cancel, refund entity, email, list/add comments |
+| Payment transactions | List, get |
+| Categories | Tree, list, get, create, update, move, delete, list/assign/reposition/remove products, list/get attributes and list options |
 | Products | List, get by SKU, list media; product types, attributes (list/get), attribute types, link types |
 | Attribute sets | List, get |
 | Inventory (MSI) | Stocks (list, get, resolve by sales channel), sources, source selection algorithms |
 | Carts | List, get, totals |
-| Shipments | List, get by ID or increment ID, create for an order, label, add tracking, send email, add comment |
+| Shipments | List, get by ID or increment ID, create for an order, save, label, add/delete tracking, send email, list/add comments |
 | Tax classes | List, get |
 | B2B | Companies (list, get, create, update, delete), company roles (list, get), company credit (get, history, increase, decrease), purchase order carts (totals, shipping methods, payment information) |
 | Webhooks (SaaS / Adobe Commerce Webhooks) | List, supported list, get by name, subscribe, unsubscribe |
@@ -112,6 +116,77 @@ pages** follows `total_count` up to **Maximum items**; otherwise **Page** and
 parameter (e.g. `items[sku,name],total_count`). **Output** emits one item per
 result (default) or the whole response as one item.
 
+### Stores and categories
+
+`store.hierarchy` joins websites, stores (store groups) and store views by ID.
+`layout` accepts `nested` (default), `website`, `group` or `view`. Enable
+`includeConfig` to fetch store configurations as well. Admin and inactive views
+are excluded by default (`includeAdmin`, `includeInactive`). `store.resolve`
+takes a view `code` and returns one context with website, group, root category,
+view and available configuration details.
+
+On PaaS, `scopeCode` overrides the connection's store code per input item.
+Blank inherits the connection; `/` selects the unscoped REST base, `all`
+selects all views where supported. SaaS rejects overrides. A store scope
+doesn't automatically filter sales searches: use `storeId` on `order.list`.
+
+For example, connect these two nodes to fetch each active store's category tree:
+
+```json
+{"operation":"store.hierarchy","layout":"view","executeOnce":true}
+```
+```json
+{"operation":"category.tree","scopeCode":"{store_code}","rootCategoryId":"{root_category_id}","depth":3}
+```
+
+`category.list` uses paged search criteria. For `category.create` and
+`category.update`, `data` contains the category fields directly. Updates
+take `id` separately. `category.move` takes `id`, `parentId` and optional
+`afterId`. `category.products`, `category.assignProduct`, `category.updateProduct`
+and `category.removeProduct` take the category `id`; writes take `sku` and
+assignment/position updates accept `position` (default 0).
+
+### Sales and financial actions
+
+Document operations use entity IDs by default. `order.get` and `shipment.get`
+retain their original fallback. Choose `idType: "entity"` for strict reads
+or `"increment"` to search first and require exactly one matching document.
+Keep increment IDs as strings to preserve leading zeroes. `invoice.create`
+and `shipment.create` identify the **order**. `shipment.deleteTrack` takes a track ID.
+
+```json
+{"operation":"order.setStatus","idType":"increment","id":"{order_number}","status":"ready_for_shipping","comment":"Sent to warehouse"}
+```
+
+Magento validates the status against the order's current state. `order.comments`
+returns all history entries; `order.statusHistory` selects entries with a status
+and optionally filters by `since` (inclusive `YYYY-MM-DD HH:MM:SS`). Repeated
+statuses can occur. `orderState.list` returns Magento's eight core states.
+`orderStatus.list` deduplicates state/status pairs **observed on the selected
+order pages**. Core Sales REST doesn't expose a complete configured status catalog.
+
+`order.list` accepts `state`, `status` and `since` (updated at).
+Invoice, credit memo and shipment lists accept `since` and `orderId`;
+order item and transaction lists also accept `orderId` (entity ID).
+Repository create/save operations take the entity fields in `data`, without
+the `entity` wrapper. `order.updateAddress` takes the order ID and address
+fields, including the address entity ID when updating an existing record.
+
+```json
+{"operation":"invoice.create","id":"{order_id}","capture":false,"items":[{"order_item_id":"{item_id}","qty":"{qty}"}]}
+```
+
+For invoice creation and order/invoice refunds, **blank items means all eligible
+items**. Supply a non-empty `items` array for partial operations. `arguments`
+accepts the endpoint's JSON creation arguments. `capture` defaults to false.
+`invoice.capture`, `invoice.void`, `creditMemo.cancel` and refunds require
+`confirm: true`. `order.refund` is offline. `invoice.refund` and
+`creditMemo.refund` default to offline; set `online: true` only for supported
+payment methods. The latter takes the credit memo entity in `data`.
+The plugin sends each write once per input item. Check for completed writes
+before rerunning a failed workflow. Route availability depends on edition,
+installed modules and permissions, especially on SaaS.
+
 ## Authentication and connections
 
 Shop hosts come from the selected connection. Only SaaS needs the fixed
@@ -166,6 +241,10 @@ execution to 30 seconds. Lower **Maximum items** or **Page size** for large
 lists.
 
 ## Install
+
+**Upgrading from v0.7.0 to v1.0.0:** The node kind, credential types and host
+grants are unchanged. Activate the new version and verify a draft before publishing.
+Keep earlier versions enabled for pinned workflows and active runs.
 
 1. Install **adobe-commerce** from the Marketplace or upload the single
    `.wormation-plugin` file under **Admin settings → Plugins → Upload package**.
@@ -289,6 +368,7 @@ python3 check.py  # host checks: forms, config errors, placeholders, denied HTTP
 | `src/lib.rs` | Wormation guest exports and the host HTTP transport |
 | `src/schema.rs` | Editor form, derived from the operation catalog |
 | `src/ops.rs` | Operation catalog and implementations |
+| `src/ops/` | Category, sales and store handlers |
 | `src/client.rs` | REST client, URL building, Magento error messages |
 | `src/search.rs` | `searchCriteria` filters, sorting, paging, local filtering |
 | `src/template.rs` | Per-item placeholders |

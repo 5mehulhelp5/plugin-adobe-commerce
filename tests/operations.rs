@@ -124,6 +124,582 @@ fn page(items: Value, total: u64) -> Value {
 }
 
 #[test]
+fn categories_and_attributes() {
+    for (op, path, response) in [
+        (
+            "category.list",
+            "V1/categories/list",
+            page(json!([{"id":7}]), 1),
+        ),
+        (
+            "categoryAttribute.list",
+            "V1/categories/attributes",
+            page(json!([{"id":7}]), 1),
+        ),
+        ("category.get", "V1/categories/7", json!({"id":7})),
+        ("category.tree", "V1/categories", json!({"id":7})),
+        (
+            "category.products",
+            "V1/categories/7/products",
+            json!([{"id":7}]),
+        ),
+        (
+            "categoryAttribute.get",
+            "V1/categories/attributes/a%2Fb",
+            json!({"id":7}),
+        ),
+        (
+            "categoryAttribute.options",
+            "V1/categories/attributes/a%2Fb/options",
+            json!([{"id":7}]),
+        ),
+    ] {
+        let mut mock = Mock::default().on("GET", path, 200, response);
+        let out = run(
+            op,
+            json!({"id":7,"attributeCode":"a/b","rootCategoryId":"{root}","depth":3}),
+            json!([{"root":7}]),
+            &mut mock,
+        )
+        .unwrap();
+        assert_eq!(out, vec![json!({"id":7})]);
+        if op == "category.tree" {
+            assert_eq!(
+                mock.sent[0].url,
+                format!("{BASE}{path}?rootCategoryId=7&depth=3")
+            );
+        }
+        if op.ends_with(".list") {
+            assert!(mock.sent[0].url.contains("searchCriteria"));
+        }
+    }
+    let link = json!({"productLink":{"category_id":7,"sku":"A/B","position":4}});
+    for (op, method, path, expected) in [
+        (
+            "category.create",
+            "POST",
+            "V1/categories",
+            json!({"category":{"name":"Sale"}}),
+        ),
+        (
+            "category.update",
+            "PUT",
+            "V1/categories/7",
+            json!({"category":{"name":"Sale","id":7}}),
+        ),
+        ("category.delete", "DELETE", "V1/categories/7", Value::Null),
+        (
+            "category.move",
+            "PUT",
+            "V1/categories/7/move",
+            json!({"parentId":2,"afterId":0}),
+        ),
+        (
+            "category.assignProduct",
+            "POST",
+            "V1/categories/7/products",
+            link.clone(),
+        ),
+        (
+            "category.updateProduct",
+            "PUT",
+            "V1/categories/7/products",
+            link,
+        ),
+        (
+            "category.removeProduct",
+            "DELETE",
+            "V1/categories/7/products/A%2FB",
+            Value::Null,
+        ),
+    ] {
+        let mut mock = Mock::default().on(method, path, 200, json!(true));
+        let out=run(op,json!({"id":7,"parentId":"2","afterId":0,"sku":"{sku}","position":4,"data":{"name":"Sale"}}),json!([{"sku":"A/B"}]),&mut mock).unwrap();
+        assert_eq!(out[0]["result"], true);
+        if expected.is_null() {
+            assert!(mock.sent[0].body.is_none())
+        } else {
+            assert_eq!(body(&mock.sent[0]), expected)
+        }
+    }
+}
+
+#[test]
+fn sales_reads() {
+    for (op, path) in [
+        ("orderItem.list", "V1/orders/items"),
+        ("invoice.list", "V1/invoices"),
+        ("creditMemo.list", "V1/creditmemos"),
+        ("transaction.list", "V1/transactions"),
+        ("shipment.list", "V1/shipments"),
+        ("order.comments", "V1/orders/7/comments"),
+        ("invoice.comments", "V1/invoices/7/comments"),
+        ("shipment.comments", "V1/shipment/7/comments"),
+        ("creditMemo.comments", "V1/creditmemo/7/comments"),
+    ] {
+        let mut mock = Mock::default().on("GET", path, 200, page(json!([{"entity_id":9}]), 1));
+        let out = run(op, json!({"id":7,"orderId":4}), json!([]), &mut mock).unwrap();
+        assert_eq!(out, vec![json!({"entity_id":9})]);
+        assert_eq!(mock.sent[0].url.contains("order_id"), op.ends_with(".list"));
+    }
+    for (op, path) in [
+        ("orderItem.get", "V1/orders/items/7"),
+        ("invoice.get", "V1/invoices/7"),
+        ("creditMemo.get", "V1/creditmemo/7"),
+        ("transaction.get", "V1/transactions/7"),
+    ] {
+        let mut mock = Mock::default().on("GET", path, 200, json!({"id":7,"items":[]}));
+        assert_eq!(
+            run(op, json!({"id":7}), json!([]), &mut mock).unwrap(),
+            vec![json!({"id":7,"items":[]})]
+        );
+    }
+    let mut mock = Mock::default().on("GET", "V1/orders/7/statuses", 200, json!("ready"));
+    assert_eq!(
+        run("order.getStatus", json!({"id":7}), json!([]), &mut mock).unwrap(),
+        vec![json!({"orderId":7,"status":"ready"})]
+    );
+}
+
+#[test]
+fn sales_writes() {
+    let entity = json!({"entity":{"name":"Example"}});
+    let comment = json!({"entity":{"parent_id":7,"comment":"OK","is_visible_on_front":0,"is_customer_notified":1}});
+    for (op, method, path, expected) in [
+        ("order.create", "PUT", "V1/orders/create", entity.clone()),
+        ("order.save", "POST", "V1/orders", entity.clone()),
+        (
+            "order.updateAddress",
+            "PUT",
+            "V1/orders/7",
+            json!({"entity":{"name":"Example","parent_id":7}}),
+        ),
+        ("invoice.save", "POST", "V1/invoices/", entity.clone()),
+        ("shipment.save", "POST", "V1/shipment/", entity.clone()),
+        ("creditMemo.save", "POST", "V1/creditmemo", entity),
+        ("order.sendEmail", "POST", "V1/orders/7/emails", json!({})),
+        (
+            "invoice.sendEmail",
+            "POST",
+            "V1/invoices/7/emails",
+            json!({}),
+        ),
+        (
+            "creditMemo.sendEmail",
+            "POST",
+            "V1/creditmemo/7/emails",
+            json!({}),
+        ),
+        (
+            "invoice.capture",
+            "POST",
+            "V1/invoices/7/capture",
+            json!({}),
+        ),
+        ("invoice.void", "POST", "V1/invoices/7/void", json!({})),
+        ("creditMemo.cancel", "PUT", "V1/creditmemo/7", json!({})),
+        (
+            "creditMemo.refund",
+            "POST",
+            "V1/creditmemo/refund",
+            json!({"creditmemo":{"name":"Example"},"offlineRequested":true}),
+        ),
+        (
+            "invoice.addComment",
+            "POST",
+            "V1/invoices/comments",
+            comment.clone(),
+        ),
+        (
+            "creditMemo.addComment",
+            "POST",
+            "V1/creditmemo/7/comments",
+            comment,
+        ),
+        (
+            "order.setStatus",
+            "POST",
+            "V1/orders/7/comments",
+            json!({"statusHistory":{"status":"ready","comment":"OK","is_customer_notified":1,"is_visible_on_front":0}}),
+        ),
+        (
+            "shipment.deleteTrack",
+            "DELETE",
+            "V1/shipment/track/7",
+            Value::Null,
+        ),
+    ] {
+        let mut mock = Mock::default().on(method, path, 200, json!(true));
+        let out=run(op,json!({"id":7,"confirm":true,"data":{"name":"Example"},"comment":"OK","notify":true,"status":"ready"}),json!([]),&mut mock).unwrap();
+        assert_eq!(out[0]["result"], true);
+        if expected.is_null() {
+            assert!(mock.sent[0].body.is_none())
+        } else {
+            assert_eq!(body(&mock.sent[0]), expected, "{op}")
+        }
+    }
+}
+
+#[test]
+fn partial_documents_and_financial_guards() {
+    for items in [json!([]), json!([{}]), json!([{"order_item_id":3,"qty":0}])] {
+        assert!(matches!(
+            run(
+                "invoice.refund",
+                json!({"id":7,"confirm":true,"items":items}),
+                json!([]),
+                &mut Mock::default()
+            ),
+            Err(Error::Config(_))
+        ));
+    }
+    for (op, path, result) in [
+        (
+            "invoice.create",
+            "V1/order/7/invoice",
+            json!({"orderId":7,"invoiceId":9}),
+        ),
+        (
+            "invoice.refund",
+            "V1/invoice/7/refund",
+            json!({"invoiceId":7,"creditMemoId":9}),
+        ),
+        (
+            "order.refund",
+            "V1/order/7/refund",
+            json!({"orderId":7,"creditMemoId":9}),
+        ),
+    ] {
+        let mut mock = Mock::default().on("POST", path, 200, json!(9));
+        let out=run(op,json!({"id":7,"confirm":true,"items":[{"order_item_id":3,"qty":"{qty}"}],"arguments":{"extension_attributes":{}}}),json!([{"qty":2}]),&mut mock).unwrap();
+        assert_eq!(out, vec![result]);
+        let mut expected = json!({"notify":false,"appendComment":false,"items":[{"order_item_id":3,"qty":2}],"arguments":{"extension_attributes":{}}});
+        if op == "invoice.create" {
+            expected["capture"] = json!(false)
+        }
+        if op == "invoice.refund" {
+            expected["isOnline"] = json!(false)
+        }
+        assert_eq!(body(&mock.sent[0]), expected);
+    }
+    for op in [
+        "order.refund",
+        "invoice.refund",
+        "invoice.capture",
+        "invoice.void",
+        "creditMemo.cancel",
+        "creditMemo.refund",
+        "order.setStatus",
+    ] {
+        assert!(matches!(
+            run(op, json!({"id":1}), json!([]), &mut Mock::default()),
+            Err(Error::Config(_))
+        ));
+    }
+    let mut mock = Mock::default()
+        .on(
+            "GET",
+            "V1/invoices",
+            200,
+            page(json!([{"entity_id":7,"increment_id":"0001"}]), 1),
+        )
+        .on("POST", "V1/invoices/7/capture", 200, json!(true));
+    let config = json!({"id":"0001","idType":"increment","confirm":true});
+    assert_eq!(
+        run("invoice.capture", config.clone(), json!([]), &mut mock).unwrap()[0]["invoiceId"],
+        7
+    );
+    assert!(mock.sent[0].url.contains("0001"));
+    let mut mock = Mock::default().on(
+        "GET",
+        "V1/invoices",
+        200,
+        page(json!([{"entity_id":7,"increment_id":"0001"}]), 2),
+    );
+    assert!(matches!(
+        run("invoice.capture", config, json!([]), &mut mock),
+        Err(Error::Execution(_))
+    ));
+}
+
+#[test]
+fn store_context_and_directory() {
+    let websites = json!([{"id":0,"code":"admin"},{"id":1,"code":"main"}]);
+    let groups = json!([{"id":"2","website_id":"1","default_store_id":3,"root_category_id":8,"code":"shop"}]);
+    let views = json!([{"id":3,"code":"de","store_group_id":2,"website_id":1,"is_active":1},{"id":4,"store_group_id":2,"website_id":1,"is_active":"0"}]);
+    let configs = json!([{"id":"3","locale":"de_DE","default_display_currency_code":"EUR"}]);
+    let hierarchy = || {
+        Mock::default()
+            .on("GET", "V1/store/websites", 200, websites.clone())
+            .on("GET", "V1/store/storeGroups", 200, groups.clone())
+            .on("GET", "V1/store/storeViews", 200, views.clone())
+            .on("GET", "V1/store/storeConfigs", 200, configs.clone())
+    };
+    let out = run(
+        "store.hierarchy",
+        json!({"includeConfig":true}),
+        json!([]),
+        &mut hierarchy(),
+    )
+    .unwrap();
+    let sites = out[0]["websites"].as_array().unwrap();
+    assert_eq!(sites.len(), 1);
+    let assigned = sites[0]["store_groups"][0]["store_views"]
+        .as_array()
+        .unwrap();
+    assert_eq!(assigned.len(), 1);
+    assert_eq!(assigned[0]["config"], configs[0]);
+    let out = run(
+        "store.resolve",
+        json!({"code":"de"}),
+        json!([]),
+        &mut hierarchy(),
+    )
+    .unwrap();
+    assert_eq!(out[0]["website_code"], "main");
+    assert_eq!(out[0]["root_category_id"], 8);
+    assert_eq!(out[0]["currency"], "EUR");
+    let flat = run(
+        "store.hierarchy",
+        json!({"layout":"view","includeInactive":true,"includeConfig":true}),
+        json!([]),
+        &mut hierarchy(),
+    )
+    .unwrap();
+    assert_eq!(flat.len(), 2);
+    assert_eq!(flat[0], out[0]);
+    let mut mock = Mock::default()
+        .on("GET", "V1/store/storeGroups", 200, groups.clone())
+        .on("GET", "V1/categories/8", 200, json!({"id":8}));
+    assert_eq!(
+        run(
+            "storeGroup.rootCategory",
+            json!({"id":2}),
+            json!([]),
+            &mut mock
+        )
+        .unwrap()[0]["id"],
+        8
+    );
+    let mut mock = Mock::default()
+        .on("GET", "V1/store/storeGroups", 200, groups.clone())
+        .on("GET", "V1/store/storeViews", 200, views.clone());
+    assert_eq!(
+        run(
+            "storeGroup.defaultStoreView",
+            json!({"id":2}),
+            json!([]),
+            &mut mock
+        )
+        .unwrap()[0],
+        views[0]
+    );
+    let country = json!({"id":"DE","available_regions":[{"id":"BE"}]});
+    for (op, path, response, settings, expected) in [
+        (
+            "website.getByCode",
+            "V1/store/websites",
+            websites.clone(),
+            json!({"code":"main"}),
+            json!([websites[1]]),
+        ),
+        (
+            "storeGroup.getByCode",
+            "V1/store/storeGroups",
+            groups.clone(),
+            json!({"code":"shop"}),
+            groups.clone(),
+        ),
+        (
+            "storeView.getByCode",
+            "V1/store/storeViews",
+            views.clone(),
+            json!({"code":"de"}),
+            json!([views[0]]),
+        ),
+        (
+            "website.storeGroups",
+            "V1/store/storeGroups",
+            groups.clone(),
+            json!({"id":1}),
+            groups,
+        ),
+        (
+            "website.storeViews",
+            "V1/store/storeViews",
+            views.clone(),
+            json!({"id":1}),
+            views.clone(),
+        ),
+        (
+            "storeGroup.storeViews",
+            "V1/store/storeViews",
+            views.clone(),
+            json!({"id":2}),
+            views.clone(),
+        ),
+        (
+            "storeView.active",
+            "V1/store/storeViews",
+            views.clone(),
+            json!({}),
+            json!([views[0]]),
+        ),
+        (
+            "storeView.config",
+            "V1/store/storeConfigs",
+            configs.clone(),
+            json!({"id":3}),
+            configs,
+        ),
+        (
+            "country.list",
+            "V1/directory/countries",
+            json!([country]),
+            json!({}),
+            json!([country]),
+        ),
+        (
+            "country.get",
+            "V1/directory/countries/DE",
+            country.clone(),
+            json!({"code":"DE"}),
+            json!([country]),
+        ),
+        (
+            "region.list",
+            "V1/directory/countries/DE",
+            country,
+            json!({"code":"DE"}),
+            json!([{"id":"BE"}]),
+        ),
+        (
+            "currency.info",
+            "V1/directory/currency",
+            json!({"base_currency_code":"USD"}),
+            json!({}),
+            json!([{"base_currency_code":"USD"}]),
+        ),
+        (
+            "customerGroup.get",
+            "V1/customerGroups/4",
+            json!({"id":4}),
+            json!({"id":4}),
+            json!([{"id":4}]),
+        ),
+    ] {
+        let mut mock = Mock::default().on("GET", path, 200, response);
+        assert_eq!(
+            json!(run(op, settings, json!([]), &mut mock).unwrap()),
+            expected,
+            "{op}"
+        );
+    }
+}
+
+#[test]
+fn scoped_requests() {
+    let mut mock = Mock::default()
+        .on("GET", "de/V1/categories/1", 200, json!({"name":"DE"}))
+        .on("GET", "fr/V1/categories/1", 200, json!({"name":"FR"}));
+    let out = run(
+        "category.get",
+        json!({"id":1,"scopeCode":"{code}"}),
+        json!([{"code":"de"},{"code":"fr"}]),
+        &mut mock,
+    )
+    .unwrap();
+    assert_eq!(out, vec![json!({"name":"DE"}), json!({"name":"FR"})]);
+    assert!(matches!(
+        run(
+            "category.get",
+            json!({"id":1,"scopeCode":"../bad"}),
+            json!([]),
+            &mut Mock::default()
+        ),
+        Err(Error::Config(_))
+    ));
+}
+
+#[test]
+fn reference_data() {
+    let mut mock = Mock::default()
+        .on(
+            "GET",
+            "V1/store/websites",
+            200,
+            json!([{"id":1,"default_group_id":2}]),
+        )
+        .on(
+            "GET",
+            "V1/store/storeGroups",
+            200,
+            json!([{"id":2,"name":"Shop"}]),
+        );
+    assert_eq!(
+        run(
+            "website.defaultStoreGroup",
+            json!({"id":1}),
+            json!([]),
+            &mut mock
+        )
+        .unwrap()[0]["name"],
+        "Shop"
+    );
+    for (op, key, value) in [
+        ("locale.list", "locale", "de_DE"),
+        ("timezone.list", "timezone", "Europe/Berlin"),
+    ] {
+        let mut mock = Mock::default().on(
+            "GET",
+            "V1/store/storeConfigs",
+            200,
+            json!([{key:value},{key:value}]),
+        );
+        assert_eq!(
+            run(op, json!({}), json!([]), &mut mock).unwrap(),
+            vec![json!({key:value})]
+        );
+    }
+    let states = run(
+        "orderState.list",
+        json!({}),
+        json!([]),
+        &mut Mock::default(),
+    )
+    .unwrap();
+    assert!(states.contains(&json!({"state":"processing"})));
+    let status = json!({"state":"processing","status":"ready"});
+    let mut mock = Mock::default().on("GET", "V1/orders", 200, page(json!([status, status]), 2));
+    assert_eq!(
+        run(
+            "orderStatus.list",
+            json!({"outputMode":"raw"}),
+            json!([]),
+            &mut mock
+        )
+        .unwrap(),
+        vec![json!({"items":[status]})]
+    );
+    assert!(
+        query(&mock.sent[0]).contains(&("fields".into(), "items[state,status],total_count".into()))
+    );
+    let mut mock=Mock::default().on("GET","V1/orders/7/comments",200,page(json!([
+        {"created_at":"2026-01-01","status":"pending"},{"created_at":"2026-02-01","status":"ready"}
+    ]),2));
+    assert_eq!(
+        run(
+            "order.statusHistory",
+            json!({"id":7,"since":"2026-02-01"}),
+            json!([]),
+            &mut mock
+        )
+        .unwrap(),
+        vec![json!({"order_id":7,"created_at":"2026-02-01","status":"ready"})]
+    );
+}
+
+#[test]
 fn every_operation_is_exercised() {
     // Keeps this suite honest when operations are added.
     let source = include_str!("operations.rs");

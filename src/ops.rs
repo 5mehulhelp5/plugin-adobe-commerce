@@ -6,6 +6,10 @@ use crate::client::{ApiError, Client, Platform, Transport, encode_component};
 use crate::search::{self, Criteria};
 use crate::template::Scope;
 
+mod categories;
+mod sales;
+mod stores;
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
     /// The node settings are invalid; fixing the configuration is required.
@@ -34,6 +38,16 @@ pub const LIST: &[&str] = &[
     "outputMode",
 ];
 const SIMPLE_LIST: &[&str] = &["outputMode"];
+const COMMENT: &[&str] = &["id", "comment", "notify", "visibleOnFront"];
+const DOCUMENT: &[&str] = &[
+    "id",
+    "items",
+    "notify",
+    "appendComment",
+    "comment",
+    "visibleOnFront",
+    "arguments",
+];
 const NONE: &[&str] = &[];
 
 pub struct Operation {
@@ -42,6 +56,31 @@ pub struct Operation {
     pub params: &'static [&'static str],
     /// Additional settings (beyond `params`).
     pub extra: &'static [&'static str],
+}
+
+impl Operation {
+    pub fn uses(&self, name: &str) -> bool {
+        match name {
+            "idType" => self.document().is_some(),
+            "scopeCode" => true,
+            _ => self.params.contains(&name) || self.extra.contains(&name),
+        }
+    }
+
+    fn document(&self) -> Option<&'static str> {
+        if !self.params.contains(&"id") {
+            return None;
+        }
+        match self.value {
+            "invoice.create" | "shipment.create" => Some("orders"),
+            "shipment.deleteTrack" => None,
+            id if id.starts_with("order.") => Some("orders"),
+            id if id.starts_with("invoice.") => Some("invoices"),
+            id if id.starts_with("creditMemo.") => Some("creditmemos"),
+            id if id.starts_with("shipment.") => Some("shipments"),
+            _ => None,
+        }
+    }
 }
 
 macro_rules! op {
@@ -109,6 +148,120 @@ pub const OPERATIONS: &[Operation] = &[
     op!("storeView.update", "Store views: Update", &["id", "data"]),
     op!("storeView.delete", "Store views: Delete", &["id"]),
     op!("storeConfig.list", "Store configs: List", SIMPLE_LIST),
+    op!(
+        "store.hierarchy",
+        "Stores: Hierarchy",
+        &["includeConfig", "includeInactive", "includeAdmin", "layout"]
+    ),
+    op!("store.resolve", "Stores: Resolve view context", &["code"]),
+    op!("website.getByCode", "Websites: Get by code", &["code"]),
+    op!(
+        "storeGroup.getByCode",
+        "Stores (groups): Get by code",
+        &["code"]
+    ),
+    op!("storeView.getByCode", "Store views: Get by code", &["code"]),
+    op!(
+        "website.storeGroups",
+        "Websites: List stores (groups)",
+        &["id", "outputMode"]
+    ),
+    op!(
+        "website.defaultStoreGroup",
+        "Websites: Default store group",
+        &["id"]
+    ),
+    op!(
+        "locale.list",
+        "Locales: From store configurations",
+        SIMPLE_LIST
+    ),
+    op!(
+        "timezone.list",
+        "Time zones: From store configurations",
+        SIMPLE_LIST
+    ),
+    op!(
+        "website.storeViews",
+        "Websites: List views",
+        &["id", "outputMode"]
+    ),
+    op!(
+        "storeGroup.storeViews",
+        "Stores (groups): List views",
+        &["id", "outputMode"]
+    ),
+    op!(
+        "storeGroup.defaultStoreView",
+        "Stores (groups): Default view",
+        &["id"]
+    ),
+    op!(
+        "storeGroup.rootCategory",
+        "Stores (groups): Root category",
+        &["id"]
+    ),
+    op!("storeView.active", "Store views: Active", SIMPLE_LIST),
+    op!(
+        "storeView.config",
+        "Store views: Configuration by ID",
+        &["id"]
+    ),
+    op!("country.list", "Countries: List", SIMPLE_LIST),
+    op!("country.get", "Countries: Get by code", &["code"]),
+    op!(
+        "region.list",
+        "Regions: By country code",
+        &["code", "outputMode"]
+    ),
+    op!("currency.info", "Currencies: Rates and symbols", NONE),
+    op!("customerGroup.get", "Customer groups: Get", &["id"]),
+    op!(
+        "category.tree",
+        "Categories: Tree",
+        &["rootCategoryId", "depth"]
+    ),
+    op!("category.list", "Categories: List", LIST),
+    op!("category.get", "Categories: Get", &["id"]),
+    op!("category.create", "Categories: Create", &["data"]),
+    op!("category.update", "Categories: Update", &["id", "data"]),
+    op!("category.delete", "Categories: Delete", &["id"]),
+    op!(
+        "category.move",
+        "Categories: Move",
+        &["id", "parentId", "afterId"]
+    ),
+    op!(
+        "category.products",
+        "Categories: List products",
+        &["id", "outputMode"]
+    ),
+    op!(
+        "category.assignProduct",
+        "Categories: Assign product",
+        &["id", "sku", "position"]
+    ),
+    op!(
+        "category.updateProduct",
+        "Categories: Update product position",
+        &["id", "sku", "position"]
+    ),
+    op!(
+        "category.removeProduct",
+        "Categories: Remove product",
+        &["id", "sku"]
+    ),
+    op!("categoryAttribute.list", "Category attributes: List", LIST),
+    op!(
+        "categoryAttribute.get",
+        "Category attributes: Get",
+        &["attributeCode"]
+    ),
+    op!(
+        "categoryAttribute.options",
+        "Category attributes: Options",
+        &["attributeCode", "outputMode"]
+    ),
     op!("customer.list", "Customers: List", LIST),
     op!(
         "customer.search",
@@ -136,7 +289,15 @@ pub const OPERATIONS: &[Operation] = &[
         "order.list",
         "Orders: List",
         LIST,
-        &["status", "customerEmail", "storeId", "dateFrom", "dateTo"]
+        &[
+            "status",
+            "state",
+            "since",
+            "customerEmail",
+            "storeId",
+            "dateFrom",
+            "dateTo"
+        ]
     ),
     op!(
         "order.latest",
@@ -164,6 +325,127 @@ pub const OPERATIONS: &[Operation] = &[
     op!("order.cancel", "Orders: Cancel", &["id"]),
     op!("order.hold", "Orders: Hold", &["id"]),
     op!("order.unhold", "Orders: Unhold", &["id"]),
+    op!("order.create", "Orders: Create (repository)", &["data"]),
+    op!("order.save", "Orders: Save entity", &["data"]),
+    op!(
+        "order.updateAddress",
+        "Orders: Save address",
+        &["id", "data"]
+    ),
+    op!("order.sendEmail", "Orders: Send email", &["id"]),
+    op!("order.getStatus", "Orders: Get status", &["id"]),
+    op!(
+        "order.setStatus",
+        "Orders: Set status",
+        &["id", "status", "comment", "notify", "visibleOnFront"]
+    ),
+    op!(
+        "order.comments",
+        "Orders: Status history and comments",
+        &["id", "outputMode"]
+    ),
+    op!(
+        "order.statusHistory",
+        "Orders: Status history since",
+        &["id", "since", "outputMode"]
+    ),
+    op!(
+        "orderStatus.list",
+        "Order statuses: Observed on orders",
+        &[
+            "filters",
+            "sort",
+            "page",
+            "pageSize",
+            "returnAll",
+            "limit",
+            "outputMode"
+        ]
+    ),
+    op!("orderState.list", "Order states: Magento core", SIMPLE_LIST),
+    op!("orderItem.list", "Order items: List", LIST, &["orderId"]),
+    op!("orderItem.get", "Order items: Get", &["id"]),
+    op!(
+        "invoice.list",
+        "Invoices: List",
+        LIST,
+        &["orderId", "since"]
+    ),
+    op!("invoice.get", "Invoices: Get", &["id"]),
+    op!(
+        "invoice.create",
+        "Invoices: Create for order",
+        DOCUMENT,
+        &["capture"]
+    ),
+    op!("invoice.save", "Invoices: Save entity", &["data"]),
+    op!(
+        "invoice.capture",
+        "Invoices: Capture payment",
+        &["id", "confirm"]
+    ),
+    op!("invoice.void", "Invoices: Void", &["id", "confirm"]),
+    op!("invoice.sendEmail", "Invoices: Send email", &["id"]),
+    op!(
+        "invoice.comments",
+        "Invoices: Comments",
+        &["id", "outputMode"]
+    ),
+    op!("invoice.addComment", "Invoices: Add comment", COMMENT),
+    op!(
+        "invoice.refund",
+        "Invoices: Refund",
+        DOCUMENT,
+        &["online", "confirm"]
+    ),
+    op!(
+        "order.refund",
+        "Orders: Offline refund",
+        DOCUMENT,
+        &["confirm"]
+    ),
+    op!(
+        "creditMemo.list",
+        "Credit memos: List",
+        LIST,
+        &["orderId", "since"]
+    ),
+    op!("creditMemo.get", "Credit memos: Get", &["id"]),
+    op!("creditMemo.save", "Credit memos: Save entity", &["data"]),
+    op!(
+        "creditMemo.cancel",
+        "Credit memos: Cancel",
+        &["id", "confirm"]
+    ),
+    op!(
+        "creditMemo.refund",
+        "Credit memos: Refund entity",
+        &["data", "online", "confirm"]
+    ),
+    op!("creditMemo.sendEmail", "Credit memos: Send email", &["id"]),
+    op!(
+        "creditMemo.comments",
+        "Credit memos: Comments",
+        &["id", "outputMode"]
+    ),
+    op!(
+        "creditMemo.addComment",
+        "Credit memos: Add comment",
+        COMMENT
+    ),
+    op!("shipment.save", "Shipments: Save entity", &["data"]),
+    op!(
+        "shipment.comments",
+        "Shipments: Comments",
+        &["id", "outputMode"]
+    ),
+    op!(
+        "shipment.deleteTrack",
+        "Shipments: Delete by track ID",
+        &["id"]
+    ),
+    op!("transaction.list", "Transactions: List", LIST, &["orderId"]),
+    op!("transaction.get", "Transactions: Get", &["id"]),
     op!("product.list", "Products: List", LIST),
     op!("product.get", "Products: Get by SKU", &["sku"]),
     op!(
@@ -206,7 +488,12 @@ pub const OPERATIONS: &[Operation] = &[
     op!("cart.list", "Carts: List", LIST),
     op!("cart.get", "Carts: Get", &["id"]),
     op!("cart.totals", "Carts: Get totals", &["id"]),
-    op!("shipment.list", "Shipments: List", LIST),
+    op!(
+        "shipment.list",
+        "Shipments: List",
+        LIST,
+        &["orderId", "since"]
+    ),
     op!(
         "shipment.get",
         "Shipments: Get by ID or increment ID",
@@ -549,7 +836,7 @@ impl<'a> Params<'a> {
     }
 
     fn active(&self, name: &str) -> bool {
-        self.operation.params.contains(&name) || self.operation.extra.contains(&name)
+        self.operation.uses(name)
     }
 
     fn raw(&self, name: &str) -> Option<&'a Value> {
@@ -1004,6 +1291,19 @@ impl<T: Transport> Runner<'_, '_, T> {
 
     /// Runs the operation for one input item (or once for all items).
     pub fn run(&mut self, p: &Params, all_items: &[Value]) -> Result<Vec<Value>> {
+        if p.active("confirm") && !p.flag("confirm")? {
+            return Err(Error::Config(format!(
+                "Confirm financial action for {}",
+                p.operation.value
+            )));
+        }
+        if let Some(collection) = p.operation.document() {
+            return self.run_document(p, all_items, collection);
+        }
+        self.dispatch(p, all_items)
+    }
+
+    fn dispatch(&mut self, p: &Params, all_items: &[Value]) -> Result<Vec<Value>> {
         let op = p.operation.value;
         match op {
             "rest.request" => self.rest_request(p),
@@ -1069,6 +1369,33 @@ impl<T: Transport> Runner<'_, '_, T> {
             ),
             "storeView.delete" => self.delete("V1/store/storeViews", p),
             "storeConfig.list" => self.simple_list("V1/store/storeConfigs", p, "value"),
+            "customerGroup.get" => self.get_by_id("V1/customerGroups", p),
+            "country.list" => self.simple_list("V1/directory/countries", p, "value"),
+            "currency.info" => Ok(vec![self.client.get("V1/directory/currency", &[])?]),
+            "country.get" | "region.list" => {
+                let country = self.client.get(
+                    &format!(
+                        "V1/directory/countries/{}",
+                        p.segment("code", "Country code")?
+                    ),
+                    &[],
+                )?;
+                if op == "country.get" {
+                    Ok(vec![country])
+                } else {
+                    Ok(emit(
+                        country
+                            .get("available_regions")
+                            .cloned()
+                            .unwrap_or(json!([])),
+                        p.output_mode()?,
+                        "value",
+                    ))
+                }
+            }
+            "locale.list" | "timezone.list" => self.stores(p),
+            _ if op.starts_with("store") || op.starts_with("website.") => self.stores(p),
+            _ if op.starts_with("category") => self.categories(p),
 
             "customer.list" => self.search("V1/customers/search", p, p.criteria()?, &[]),
             "customer.search" => {
@@ -1122,6 +1449,8 @@ impl<T: Transport> Runner<'_, '_, T> {
                 let mut criteria = p.criteria()?;
                 for (setting, field, condition) in [
                     ("status", "status", "eq"),
+                    ("state", "state", "eq"),
+                    ("since", "updated_at", "gteq"),
                     ("customerEmail", "customer_email", "eq"),
                     ("storeId", "store_id", "eq"),
                     ("dateFrom", "created_at", "gteq"),
@@ -1145,14 +1474,17 @@ impl<T: Transport> Runner<'_, '_, T> {
                 self.search("V1/orders", p, criteria, &[])
             }
             "order.get" => self.order_get(p),
-            "order.addComment" => {
+            "orderStatus.list" | "orderState.list" | "order.statusHistory" => self.statuses(p),
+            "order.addComment" | "order.setStatus" => {
                 let id = p.required("id", "Order ID")?;
                 let mut history = json!({
                     "comment": p.text("comment")?.unwrap_or_default(),
                     "is_customer_notified": u8::from(p.flag("notify")?),
                     "is_visible_on_front": u8::from(p.flag("visibleOnFront")?),
                 });
-                if let Some(status) = p.text("status")? {
+                if op == "order.setStatus" {
+                    history["status"] = json!(p.required("status", "Status")?);
+                } else if let Some(status) = p.text("status")? {
                     history["status"] = Value::String(status);
                 }
                 let result = self.client.post(
@@ -1246,7 +1578,7 @@ impl<T: Transport> Runner<'_, '_, T> {
                 ))
             }
 
-            "shipment.list" => self.search("V1/shipments", p, p.criteria()?, &[]),
+            "shipment.list" => self.sales_list(p, "shipments"),
             "shipment.get" => self.shipment_get(p),
             "shipment.create" => {
                 let id = p.required("id", "Order ID")?;
@@ -1518,6 +1850,13 @@ impl<T: Transport> Runner<'_, '_, T> {
 
             "import.json" => self.import_json(p, all_items),
             "import.csv" => self.import_csv(p),
+            _ if matches!(
+                op.split_once('.').map(|s| s.0),
+                Some("order" | "orderItem" | "invoice" | "creditMemo" | "shipment" | "transaction")
+            ) =>
+            {
+                self.sales(p)
+            }
             _ => Err(Error::Config(format!("unsupported operation '{op}'"))),
         }
     }
@@ -1836,16 +2175,6 @@ pub fn execute<T: Transport>(
     transport: &mut T,
 ) -> Result<Vec<Value>> {
     let settings = Settings::parse(config)?;
-    let mut client = Client::new(
-        &settings.base_url,
-        settings.platform,
-        settings.store_code.as_deref(),
-        transport,
-    )
-    .map_err(Error::Config)?;
-    let mut runner = Runner {
-        client: &mut client,
-    };
     let empty = Value::Object(Map::new());
     let batch = settings.operation.value == "import.json"
         && config
@@ -1863,6 +2192,32 @@ pub fn execute<T: Transport>(
     for (index, item) in targets.into_iter().enumerate() {
         let _span = crate::telemetry::item();
         let params = Params::new(config, item, index, settings.operation);
+        let scope = params.text("scopeCode")?;
+        if scope.is_none()
+            && params
+                .raw("scopeCode")
+                .and_then(Value::as_str)
+                .is_some_and(|s| !s.trim().is_empty())
+        {
+            return Err(Error::Config(
+                "Store scope resolved to an empty code".into(),
+            ));
+        }
+        if scope.is_some() && matches!(settings.platform, Platform::Saas) {
+            return Err(Error::Config(
+                "Store scope override requires a PaaS connection".into(),
+            ));
+        }
+        let code = match scope.as_deref() {
+            None => settings.store_code.as_deref(),
+            Some("/") => None,
+            other => other,
+        };
+        let mut client = Client::new(&settings.base_url, settings.platform, code, transport)
+            .map_err(Error::Config)?;
+        let mut runner = Runner {
+            client: &mut client,
+        };
         output.extend(runner.run(&params, items)?);
     }
     Ok(output)

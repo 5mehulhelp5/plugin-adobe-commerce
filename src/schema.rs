@@ -15,7 +15,7 @@ fn option(value: &str, label: &str) -> Value {
 fn operations_using(name: &str) -> Vec<&'static str> {
     OPERATIONS
         .iter()
-        .filter(|op| op.params.contains(&name) || op.extra.contains(&name))
+        .filter(|op| op.uses(name))
         .map(|op| op.value)
         .collect()
 }
@@ -88,6 +88,62 @@ fn operation_fields() -> Vec<Field> {
         )
         .placeholder("V1/products/{sku}"),
         field("queryParams", "Query parameters", "keyValue", json!([])),
+        field("idType", "Identifier", "select", json!("standard")).options(vec![
+            option(
+                "standard",
+                "Default (entity ID; order/shipment get allows fallback)",
+            ),
+            option("entity", "Entity ID"),
+            option("increment", "Increment ID"),
+        ]),
+        field("code", "Code", "string", json!("")),
+        field(
+            "includeConfig",
+            "Include configurations",
+            "boolean",
+            json!(false),
+        ),
+        field(
+            "includeInactive",
+            "Include inactive views",
+            "boolean",
+            json!(false),
+        ),
+        field("includeAdmin", "Include admin", "boolean", json!(false)),
+        field("layout", "Hierarchy output", "select", json!("nested")).options(vec![
+            option("nested", "Nested hierarchy"),
+            option("website", "Per website"),
+            option("group", "Per store group"),
+            option("view", "Per view"),
+        ]),
+        field("depth", "Tree depth", "string", json!("")),
+        field("rootCategoryId", "Root category ID", "string", json!("")),
+        field("parentId", "New parent ID", "string", json!("")),
+        field("afterId", "After category ID", "string", json!("")),
+        field("position", "Product position", "string", json!("0")),
+        field("state", "Order state", "string", json!("")),
+        field("since", "Updated since", "string", json!("")),
+        field("orderId", "Filter by order ID", "string", json!("")),
+        field(
+            "items",
+            "Document items (JSON array; blank for all)",
+            "code",
+            json!(""),
+        ),
+        field(
+            "arguments",
+            "Document arguments (JSON object)",
+            "code",
+            json!(""),
+        ),
+        field("capture", "Capture payment", "boolean", json!(false)),
+        field("online", "Refund online", "boolean", json!(false)),
+        field(
+            "confirm",
+            "Confirm financial action",
+            "boolean",
+            json!(false),
+        ),
         field("id", "ID", "string", json!("")).placeholder("42 or {entity_id}"),
         field("sku", "SKU", "string", json!("")).placeholder("24-MB01 or {sku}"),
         field("attributeCode", "Attribute code", "string", json!("")).placeholder("color"),
@@ -282,6 +338,11 @@ pub fn config_schema() -> Value {
         }
         fields.push(setting.render(Some(Value::Object(show_if))));
     }
+    fields.push(
+        field("scopeCode", "Store scope (PaaS)", "string", json!(""))
+            .placeholder("Blank: connection; /: default; all; or {store_code}")
+            .render(None),
+    );
     fields.push(
         field(
             "executeOnce",

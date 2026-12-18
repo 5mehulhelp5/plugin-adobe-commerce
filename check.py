@@ -59,6 +59,11 @@ with tempfile.TemporaryDirectory() as tmp:
     cases = [
         # (artifact, items, config, expected stderr fragment)
         (component, "items.json", "config.json", DENIED),
+        (component, "items.json", write_json("category.json", {**base, "operation": "category.assignProduct", "scopeCode": "de", "id": "8", "sku": "{sku}"}), DENIED),
+        (component, "items.json", write_json("hierarchy.json", {**base, "operation": "store.hierarchy", "includeConfig": True}), DENIED),
+        (component, "items.json", write_json("invoice.json", {**base, "operation": "invoice.create", "id": "10"}), DENIED),
+        (component, "items.json", write_json("refund.json", {**base, "operation": "invoice.refund", "id": "10"}), "Confirm financial action"),
+        (component, "items.json", write_json("status.json", {**base, "operation": "order.setStatus", "id": "10"}), "Status is required"),
         (component, "items.json", write_json("saas.json", {"credential": {"origin": "https://na1.api.commerce.adobe.com", "fields": {"platform": "saas", "tenant_id": "T1"}}, "operation": "order.list", "filters": "status=pending"}), DENIED),
         (component, "items.json", write_json("rest.json", {**base, "operation": "rest.request", "method": "POST", "path": "V1/products/{sku}/media", "data": "{\"entry\": {}}"}), DENIED),
         (component, "items.json", write_json("defaults.json", base), DENIED),
